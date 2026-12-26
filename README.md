@@ -1,6 +1,6 @@
 # Books
 
-An EPUB reader that runs in the browser. Books, notes and reading progress stay in the browser's storage.
+An EPUB and PDF reader that runs in the browser, with an optional 3D book view. Books, notes and reading progress stay in the browser's storage.
 
 ```sh
 bun install

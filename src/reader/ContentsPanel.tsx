@@ -67,6 +67,7 @@ export function ContentsPanel(props: ContentsPanelProps) {
 
       {tab === 'contents' && (
         <ol className="panel-list">
+          {!chapters.length && <p className="panel-empty">This book has no table of contents.</p>}
           {chapters.map((chapter, index) => (
             <li key={chapter.id}>
               <button

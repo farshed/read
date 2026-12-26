@@ -1,5 +1,6 @@
-import type { EpubBook } from '../epub/book'
+import type { BookSource } from '../books/source'
 import type { Highlight } from '../types'
+import { Book3dRenderer } from '../book3d/renderer'
 import { FixedRenderer } from './fixed'
 import { PagedRenderer } from './paged'
 import type { Mark, Renderer, RendererContext } from './renderer'
@@ -14,10 +15,11 @@ export class ReaderEngine {
   private readonly marks = new Map<MarkName, Mark | null>()
   private resizeTimer = 0
   private destroyed = false
+  private bookmarked = false
 
   constructor(
     host: HTMLElement,
-    readonly book: EpubBook,
+    readonly book: BookSource,
     lengths: number[],
     private style: ReaderStyle,
     handlers: EngineHandlers,
@@ -32,6 +34,7 @@ export class ReaderEngine {
   }
 
   private createRenderer(): Renderer {
+    if (this.style.layout === 'book') return new Book3dRenderer(this.context, this.style)
     if (this.book.info.fixedLayout) return new FixedRenderer(this.context, this.style)
     return this.style.layout === 'scroll'
       ? new ScrolledRenderer(this.context, this.style)
@@ -49,7 +52,7 @@ export class ReaderEngine {
     } catch (error) {
       if (this.destroyed || renderer !== this.renderer) return
       console.error(error)
-      this.context.handlers.onError()
+      this.context.handlers.onError(error)
     }
   }
 
@@ -73,13 +76,15 @@ export class ReaderEngine {
 
   async setStyle(style: ReaderStyle) {
     if (JSON.stringify(style) === JSON.stringify(this.style)) return
-    const modeChanged = style.layout !== this.style.layout && !this.book.info.fixedLayout
+    const modeOf = ({ layout }: ReaderStyle) => (this.book.info.fixedLayout && layout !== 'book' ? 'fixed' : layout)
+    const modeChanged = modeOf(style) !== modeOf(this.style)
     this.style = style
     if (!modeChanged) return this.run((renderer) => renderer.restyle(style))
     const { location } = this.renderer
     this.renderer.destroy()
     this.renderer = this.createRenderer()
     this.renderer.setHighlights(this.highlights)
+    this.renderer.setBookmarked(this.bookmarked)
     for (const [name, mark] of this.marks) this.renderer.setMark(name, mark)
     await this.goTo({ section: location?.section ?? 0, offset: location ? anchorOffset(location) : 0 })
   }
@@ -92,6 +97,15 @@ export class ReaderEngine {
   setMark(name: MarkName, mark: Mark | null) {
     this.marks.set(name, mark)
     this.renderer.setMark(name, mark)
+  }
+
+  setBookmarked(bookmarked: boolean) {
+    this.bookmarked = bookmarked
+    this.renderer.setBookmarked(bookmarked)
+  }
+
+  zoom(step: -1 | 0 | 1) {
+    return this.renderer.zoom(step)
   }
 
   clearSelection() {

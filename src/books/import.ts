@@ -1,5 +1,5 @@
 import type { Book } from '../types'
-import { EpubBook } from './book'
+import { detectFormat, openBook } from './open'
 
 const COVER_WIDTH = 480
 
@@ -23,17 +23,18 @@ async function shrinkCover(cover: Blob): Promise<Blob> {
   }
 }
 
-export async function importEpub(file: File, exists: (id: string) => boolean): Promise<{ book: Book; isNew: boolean }> {
+export async function importBook(file: File, exists: (id: string) => boolean): Promise<{ book: Book; isNew: boolean }> {
   const id = await fingerprint(file)
   const isNew = !exists(id)
-  const epub = await EpubBook.open(file)
+  const format = await detectFormat(file)
+  const source = await openBook(file, file.name)
   try {
-    const { info } = epub
+    const { info } = source
     const sectionLengths: number[] = []
     if (isNew) {
-      for (let section = 0; section < epub.sectionCount; section++) sectionLengths.push(await epub.sectionLength(section))
+      for (let section = 0; section < source.sectionCount; section++) sectionLengths.push(await source.sectionLength(section))
     }
-    const cover = isNew ? await epub.coverBlob() : null
+    const cover = isNew ? await source.coverBlob() : null
     const book: Book = {
       id,
       title: info.title,
@@ -44,6 +45,7 @@ export async function importEpub(file: File, exists: (id: string) => boolean): P
       language: info.language,
       subjects: info.subjects,
       cover: cover ? await shrinkCover(cover) : undefined,
+      format,
       fileName: file.name,
       size: file.size,
       sectionLengths,
@@ -53,6 +55,6 @@ export async function importEpub(file: File, exists: (id: string) => boolean): P
     }
     return { book, isNew }
   } finally {
-    epub.close()
+    source.close()
   }
 }

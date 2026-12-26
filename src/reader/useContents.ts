@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { EpubBook } from '../epub/book'
-import type { TocItem } from '../epub/package'
+import type { BookSource, TocItem } from '../books/source'
 
 export interface Chapter {
   id: string
@@ -11,17 +10,17 @@ export interface Chapter {
   offset: number
 }
 
-function flatten(epub: EpubBook, items: TocItem[], depth = 0): Chapter[] {
+function flatten(source: BookSource, items: TocItem[], depth = 0): Chapter[] {
   return items.flatMap((item) => {
-    const target = epub.tocTarget(item)
-    const children = flatten(epub, item.children, depth + 1)
+    const target = source.tocTarget(item)
+    const children = flatten(source, item.children, depth + 1)
     if (!target) return children
     return [{ id: item.id, label: item.label, depth, ...target, offset: 0 }, ...children]
   })
 }
 
-export function useContents(epub: EpubBook): Chapter[] {
-  const chapters = useMemo(() => flatten(epub, epub.info.toc), [epub])
+export function useContents(source: BookSource): Chapter[] {
+  const chapters = useMemo(() => flatten(source, source.info.toc), [source])
   const [offsets, setOffsets] = useState<ReadonlyMap<string, number>>(new Map())
 
   useEffect(() => {
@@ -30,7 +29,7 @@ export function useContents(epub: EpubBook): Chapter[] {
       const found = new Map<string, number>()
       for (const chapter of chapters) {
         if (!chapter.fragment) continue
-        const { ids } = await epub.sectionText(chapter.section)
+        const { ids } = await source.sectionText(chapter.section)
         if (cancelled) return
         found.set(chapter.id, ids.get(chapter.fragment) ?? 0)
       }
@@ -40,7 +39,7 @@ export function useContents(epub: EpubBook): Chapter[] {
     return () => {
       cancelled = true
     }
-  }, [epub, chapters])
+  }, [source, chapters])
 
   return useMemo(
     () => chapters.map((chapter) => ({ ...chapter, offset: offsets.get(chapter.id) ?? 0 })),

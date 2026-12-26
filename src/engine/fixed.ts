@@ -36,7 +36,7 @@ export function pairPages(sides: ('left' | 'right' | 'center' | undefined)[], rt
   return spreads
 }
 
-function naturalSize(frame: SectionFrame): { width: number; height: number } {
+export function naturalSize(frame: SectionFrame): { width: number; height: number } {
   const content = frame.document.querySelector('meta[name=viewport]')?.getAttribute('content') ?? ''
   const read = (name: string) => Number(new RegExp(`(?:^|[,;\\s])${name}\\s*=\\s*([\\d.]+)`).exec(content)?.[1])
   const width = read('width')
@@ -56,15 +56,17 @@ export class FixedRenderer extends Renderer {
   private spread = -1
   private token = 0
   private pending: Target | null = null
+  private zoomLevel = 1
   private readonly input: PageTurnInput
 
   constructor(context: RendererContext, style: ReaderStyle) {
     super(context, style)
     this.spreads = this.buildSpreads()
-    this.input = new PageTurnInput(context.book.info.rtl, (direction) => {
-      void (direction > 0 ? this.next() : this.previous())
-    })
-    context.host.classList.add('fixed-host')
+    this.input = new PageTurnInput(
+      context.book.info.rtl,
+      (direction) => void (direction > 0 ? this.next() : this.previous()),
+      () => this.zoomLevel === 1,
+    )
   }
 
   private buildSpreads() {
@@ -101,13 +103,13 @@ export class FixedRenderer extends Renderer {
     const height = Math.max(...ordered.map((page) => page.height))
     const widths = ordered.map((page) => (page.width * height) / page.height)
     const total = widths.reduce((sum, width) => sum + width, 0)
-    const scale = Math.min(clientWidth / total, clientHeight / height)
-    let left = (clientWidth - total * scale) / 2
+    const scale = Math.min(clientWidth / total, clientHeight / height) * this.zoomLevel
+    let left = Math.max(0, (clientWidth - total * scale) / 2)
     ordered.forEach((page, index) => {
       const { style } = page.frame.element
       style.transformOrigin = '0 0'
       style.left = `${left}px`
-      style.top = `${(clientHeight - height * scale) / 2}px`
+      style.top = `${Math.max(0, (clientHeight - height * scale) / 2)}px`
       style.transform = `scale(${(height * scale) / page.height})`
       style.visibility = 'visible'
       left += widths[index] * scale
@@ -127,6 +129,7 @@ export class FixedRenderer extends Renderer {
       for (const [section, page] of this.loaded) {
         if (!sections.includes(section)) page.frame.element.style.visibility = 'hidden'
       }
+      if (this.location && !sections.includes(this.location.section)) this.context.host.scrollTo(0, 0)
       this.place(pages)
       if (animate && this.style.transition !== 'none' && !prefersReducedMotion()) {
         for (const page of pages) page.frame.element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 })
@@ -150,6 +153,21 @@ export class FixedRenderer extends Renderer {
         this.context.handlers.onBusy(false)
       }
     }
+  }
+
+  zoom = (step: -1 | 0 | 1) => {
+    const { host } = this.context
+    const previous = this.zoomLevel
+    this.zoomLevel = step ? Math.max(1, Math.min(4, previous * (step > 0 ? 1.25 : 0.8))) : 1
+    if (Math.abs(this.zoomLevel - 1) < 0.05) this.zoomLevel = 1
+    const ratio = this.zoomLevel / previous
+    const x = host.scrollLeft + host.clientWidth / 2
+    const y = host.scrollTop + host.clientHeight / 2
+    host.style.overflow = this.zoomLevel > 1 ? 'auto' : ''
+    const visible = (this.spreads[this.spread] ?? []).flatMap((section) => this.loaded.get(section) ?? [])
+    if (visible.length) this.place(visible)
+    host.scrollTo(x * ratio - host.clientWidth / 2, y * ratio - host.clientHeight / 2)
+    return true
   }
 
   private prepareNeighbours() {
@@ -209,7 +227,7 @@ export class FixedRenderer extends Renderer {
   }
 
   destroy() {
-    this.context.host.classList.remove('fixed-host')
+    this.context.host.style.overflow = ''
     super.destroy()
   }
 }

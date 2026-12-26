@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-export type LibraryFilter = 'all' | 'reading' | 'want' | 'finished'
+export type LibraryFilter = 'all' | 'reading' | 'want' | 'finished' | 'pdfs'
 
 export type Route =
   | { name: 'home' }
@@ -17,7 +17,7 @@ export function hrefOf(route: Route): string {
 function parse(hash: string): Route {
   const [name, value] = hash.replace(/^#\/?/, '').split('/')
   if (name === 'library') {
-    const filter = (['all', 'reading', 'want', 'finished'] as const).find((item) => item === value)
+    const filter = (['all', 'reading', 'want', 'finished', 'pdfs'] as const).find((item) => item === value)
     return { name: 'library', filter: filter ?? 'all' }
   }
   if ((name === 'collection' || name === 'book') && value) return { name, id: decodeURIComponent(value) }

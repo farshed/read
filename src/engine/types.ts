@@ -1,3 +1,4 @@
+import type { Book3dLook } from '../book3d/looks'
 import type { Highlight, HighlightColor } from '../types'
 
 export interface PageColors {
@@ -10,8 +11,11 @@ export interface PageColors {
 
 export type PageTransition = 'slide' | 'fade' | 'none'
 
+export type ReadingLayout = 'paged' | 'scroll' | 'book'
+
 export interface ReaderStyle {
-  layout: 'paged' | 'scroll'
+  layout: ReadingLayout
+  book3d: Book3dLook
   columns: 'auto' | 'one' | 'two'
   transition: PageTransition
   fontScale: number
@@ -72,7 +76,7 @@ export interface EngineHandlers extends FrameHandlers {
   onLocation(location: ReadingLocation): void
   onPageCounts(counts: number[]): void
   onBusy(busy: boolean): void
-  onError(): void
+  onError(error: unknown): void
 }
 
 export const HIGHLIGHT_COLORS: HighlightColor[] = ['yellow', 'green', 'blue', 'pink', 'purple', 'underline']

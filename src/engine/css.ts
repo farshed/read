@@ -9,16 +9,16 @@ export interface Geometry {
   columnWidth: number
 }
 
-const LIGHT_MARKS = { yellow: '#ffe066b8', green: '#a8e6a1b8', blue: '#a6d2ffb8', pink: '#ffb3c7b8', purple: '#d9c2ffb8' }
-const DARK_MARKS = { yellow: '#a88a1599', green: '#3f8a4a99', blue: '#2f6fae99', pink: '#a8456699', purple: '#7450ad99' }
+export const LIGHT_MARKS = { yellow: '#ffe066b8', green: '#a8e6a1b8', blue: '#a6d2ffb8', pink: '#ffb3c7b8', purple: '#d9c2ffb8' }
+export const DARK_MARKS = { yellow: '#a88a1599', green: '#3f8a4a99', blue: '#2f6fae99', pink: '#a8456699', purple: '#7450ad99' }
 
-function markCss(dark: boolean) {
+function markCss(dark: boolean, transparentText = false) {
   const colors = Object.entries(dark ? DARK_MARKS : LIGHT_MARKS)
     .map(([name, color]) => `::highlight(mark-${name}){background-color:${color}}`)
     .join('\n')
   return `${colors}
 ::highlight(mark-underline){text-decoration:underline 2px #ff3b30;text-underline-offset:0.18em}
-::highlight(search){background-color:#ff9500;color:#000}
+::highlight(search){${transparentText ? 'background-color:#ff950099' : 'background-color:#ff9500;color:#000'}}
 ::highlight(speech){background-color:${dark ? '#0a84ff66' : '#0a84ff40'}}
 .reader-note{position:absolute;width:12px;height:12px;border-radius:3px;border:1px solid rgb(0 0 0 / 0.2);cursor:pointer;box-sizing:border-box}
 .reader-note[data-color=yellow]{background:#ffd60a}
@@ -46,11 +46,12 @@ img,svg,video{max-height:${Math.round(height * 0.9)}px!important}`
 
 export function readerCss(style: ReaderStyle, geometry: Geometry): string {
   const { colors } = style
+  const selection = geometry.mode === 'fixed' ? '#4a9dff55' : colors.dark ? '#3a6ea5' : '#b4d5fe'
   const page = `
 html{overflow:hidden!important;margin:0!important;padding:0!important;border:0!important;background:${colors.background}!important;color-scheme:${colors.dark ? 'dark' : 'light'}}
-::selection{background-color:${colors.dark ? '#3a6ea5' : '#b4d5fe'}}`
+::selection{background-color:${selection}}`
   if (geometry.mode === 'fixed') {
-    return `${page}\nhtml{background:#fff!important;color-scheme:light}\nbody{margin:0}\n${markCss(false)}`
+    return `${page}\nhtml{background:#fff!important;color-scheme:light}\nbody{margin:0}\n${markCss(false, true)}`
   }
 
   const rules = [

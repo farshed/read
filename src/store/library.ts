@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { Book, Collection, ReadingDay } from '../types'
-import { importEpub } from '../epub/import'
+import { importBook } from '../books/import'
 import { dayKey } from '../library/goals'
 import * as db from './db'
 
@@ -51,7 +51,7 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     void navigator.storage?.persist?.()
     for (const file of files) {
       try {
-        const { book, isNew } = await importEpub(file, (id) => get().books.some((item) => item.id === id))
+        const { book, isNew } = await importBook(file, (id) => get().books.some((item) => item.id === id))
         if (isNew) {
           await db.addBook(book, file)
           set((state) => ({ books: [...state.books, book] }))

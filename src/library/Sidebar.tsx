@@ -1,5 +1,5 @@
 import { DropdownMenu } from 'radix-ui'
-import { BookCheck, BookOpenText, Bookmark, House, Library, List, MoreHorizontal, Plus, Search } from 'lucide-react'
+import { BookCheck, BookOpenText, Bookmark, FileText, House, Library, List, MoreHorizontal, Plus, Search } from 'lucide-react'
 import { useState, type DragEvent, type ReactNode } from 'react'
 import { hrefOf, navigate, type Route } from '../route'
 import { useLibrary } from '../store/library'
@@ -43,6 +43,7 @@ export function Sidebar({ route, query, onQuery, onNavigate }: SidebarProps) {
       {link({ name: 'library', filter: 'reading' }, <BookOpenText />, 'Reading Now')}
       {link({ name: 'library', filter: 'want' }, <Bookmark />, 'Want to Read')}
       {link({ name: 'library', filter: 'finished' }, <BookCheck />, 'Finished')}
+      {link({ name: 'library', filter: 'pdfs' }, <FileText />, 'PDFs')}
       <h2>My Collections</h2>
       {collections.map((collection) => (
         <CollectionRow key={collection.id} collection={collection}>

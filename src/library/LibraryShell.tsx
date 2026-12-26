@@ -2,6 +2,7 @@ import { FilePlus2, LoaderCircle, PanelLeft } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Route } from '../route'
 import { useLibrary } from '../store/library'
+import { AppearanceMenu } from './AppearanceMenu'
 import { Dialogs } from './Dialogs'
 import { Home } from './Home'
 import { LibraryPage } from './LibraryPage'
@@ -69,6 +70,7 @@ export function LibraryShell({ route }: { route: Exclude<Route, { name: 'book' }
               <LoaderCircle className="spin" /> Adding {importing === 1 ? '1 book' : `${importing} books`}
             </span>
           )}
+          <AppearanceMenu />
           <button className="button primary" onClick={() => pickBooks(collectionId)}>
             <FilePlus2 /> Add Books
           </button>
@@ -79,7 +81,7 @@ export function LibraryShell({ route }: { route: Exclude<Route, { name: 'book' }
       {dropping && (
         <div className="drop-overlay">
           <FilePlus2 />
-          Drop EPUB files to add them
+          Drop EPUB or PDF files to add them
         </div>
       )}
       <Dialogs />

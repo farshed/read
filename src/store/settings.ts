@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { PageTransition, ReaderStyle } from '../engine/types'
+import type { Book3dLook } from '../book3d/looks'
+import type { PageTransition, ReaderStyle, ReadingLayout } from '../engine/types'
 import type { HighlightColor } from '../types'
 import { fontStack, themeById, type ThemeId, type ThemeTypography } from './themes'
 
@@ -15,7 +16,8 @@ export interface Settings {
   appearance: Appearance
   customizations: Partial<Record<ThemeId, Partial<ThemeTypography>>>
   fontStep: number
-  layout: 'paged' | 'scroll'
+  layout: ReadingLayout
+  book3d: Book3dLook
   columns: 'auto' | 'one' | 'two'
   transition: PageTransition
   highlightColor: HighlightColor
@@ -43,6 +45,7 @@ export const useSettings = create<SettingsStore>()(
       customizations: {},
       fontStep: DEFAULT_FONT_STEP,
       layout: 'paged',
+      book3d: { desk: 'walnut', light: 'lamp', tilt: 18, sound: true },
       columns: 'auto',
       transition: 'slide',
       highlightColor: 'yellow',
@@ -80,6 +83,7 @@ export function readerStyle(settings: Settings, dark: boolean): ReaderStyle {
   return {
     ...typography,
     layout: settings.layout,
+    book3d: settings.book3d,
     columns: settings.columns,
     transition: settings.transition,
     fontScale: FONT_SCALES[settings.fontStep] ?? 1,

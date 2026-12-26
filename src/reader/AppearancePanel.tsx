@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, ZoomIn, ZoomOut } from 'lucide-react'
+import { DESKS, LIGHTS, type DeskId, type LightId } from '../book3d/looks'
 import { FONT_SCALES, typographyOf, useSettings, type Appearance, type Settings } from '../store/settings'
 import { FONTS, THEMES, fontStack } from '../store/themes'
 
@@ -45,9 +46,16 @@ function Slider({ label, value, min, max, step, display, onChange }: SliderProps
   )
 }
 
-export function AppearancePanel({ dark, fixedLayout }: { dark: boolean; fixedLayout: boolean }) {
+interface AppearancePanelProps {
+  dark: boolean
+  fixedLayout: boolean
+  onZoom: (step: -1 | 0 | 1) => void
+}
+
+export function AppearancePanel({ dark, fixedLayout, onZoom }: AppearancePanelProps) {
   const settings = useSettings()
-  const { update, customize } = settings
+  const { update, customize, book3d } = settings
+  const layout = fixedLayout && settings.layout === 'scroll' ? 'paged' : settings.layout
   const [showMore, setShowMore] = useState(false)
   const typography = typographyOf(settings)
   const justify = typography.justify === null ? 'book' : typography.justify ? 'on' : 'off'
@@ -106,18 +114,76 @@ export function AppearancePanel({ dark, fixedLayout }: { dark: boolean; fixedLay
         ]}
         onChange={(appearance) => update({ appearance })}
       />
-      {!fixedLayout && (
-        <Choice<Settings['layout']>
-          label="Reading"
-          value={settings.layout}
-          options={[
-            ['paged', 'Pages'],
-            ['scroll', 'Scroll'],
-          ]}
-          onChange={(layout) => update({ layout })}
-        />
+      <Choice<Settings['layout']>
+        label="Reading"
+        value={layout}
+        options={
+          fixedLayout
+            ? [
+                ['paged', 'Pages'],
+                ['book', '3D Book'],
+              ]
+            : [
+                ['paged', 'Pages'],
+                ['scroll', 'Scroll'],
+                ['book', '3D Book'],
+              ]
+        }
+        onChange={(value) => update({ layout: value })}
+      />
+      {(fixedLayout || layout === 'book') && (
+        <div className="setting">
+          <span>Zoom</span>
+          <div className="segmented" role="group" aria-label="Zoom">
+            <button aria-label="Zoom out" onClick={() => onZoom(-1)}>
+              <ZoomOut />
+            </button>
+            <button onClick={() => onZoom(0)}>Fit</button>
+            <button aria-label="Zoom in" onClick={() => onZoom(1)}>
+              <ZoomIn />
+            </button>
+          </div>
+        </div>
       )}
-      {(fixedLayout || settings.layout === 'paged') && (
+      {layout === 'book' && (
+        <>
+          <label className="setting">
+            <span>Desk</span>
+            <select value={book3d.desk} onChange={(event) => update({ book3d: { ...book3d, desk: event.target.value as DeskId } })}>
+              {Object.entries(DESKS).map(([id, desk]) => (
+                <option key={id} value={id}>
+                  {desk.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Choice<LightId>
+            label="Light"
+            value={book3d.light}
+            options={Object.entries(LIGHTS).map(([id, light]) => [id as LightId, light.name])}
+            onChange={(light) => update({ book3d: { ...book3d, light } })}
+          />
+          <Slider
+            label="Tilt"
+            value={book3d.tilt}
+            min={0}
+            max={45}
+            step={1}
+            display={`${book3d.tilt}°`}
+            onChange={(tilt) => update({ book3d: { ...book3d, tilt } })}
+          />
+          <label className="setting">
+            <span>Page sound</span>
+            <input
+              type="checkbox"
+              className="switch"
+              checked={book3d.sound}
+              onChange={(event) => update({ book3d: { ...book3d, sound: event.target.checked } })}
+            />
+          </label>
+        </>
+      )}
+      {layout === 'paged' && (
         <>
           <Choice<Settings['columns']>
             label="Pages shown"

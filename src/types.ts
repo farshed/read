@@ -3,6 +3,8 @@ export interface BookLocation {
   offset: number
 }
 
+export type BookFormat = 'epub' | 'pdf'
+
 export interface Book {
   id: string
   title: string
@@ -13,6 +15,7 @@ export interface Book {
   language?: string
   subjects: string[]
   cover?: Blob
+  format?: BookFormat
   fileName: string
   size: number
   sectionLengths: number[]

@@ -102,6 +102,22 @@ export class TextIndex {
   }
 }
 
+export interface SectionText {
+  text: string
+  blocks: TextSpan[]
+  ids: Map<string, number>
+}
+
+export function readSectionText(doc: Document): SectionText {
+  const index = new TextIndex(doc.body)
+  const ids = new Map<string, number>()
+  for (const element of doc.body.querySelectorAll('[id], a[name]')) {
+    const id = element.id || element.getAttribute('name')
+    if (id && !ids.has(id)) ids.set(id, index.offsetOfElement(element))
+  }
+  return { text: index.text, blocks: index.blocks(), ids }
+}
+
 export function findElement(doc: Document, id: string): Element | null {
   if (!id) return null
   return doc.getElementById(id) ?? doc.querySelector(`a[name="${CSS.escape(id)}"]`)

@@ -13,17 +13,23 @@ export class PageTurnInput {
   constructor(
     private readonly rtl: boolean,
     private readonly turn: (direction: 1 | -1) => void,
+    private readonly enabled: () => boolean = () => true,
   ) {}
 
   attach(target: Document | HTMLElement) {
+    this.attachWheel(target)
     const source = target as HTMLElement
-    source.addEventListener('wheel', (event) => this.onWheel(event), { passive: false })
     source.addEventListener('touchstart', (event) => this.onTouchStart(event), { passive: true })
     source.addEventListener('touchend', (event) => this.onTouchEnd(event), { passive: true })
   }
 
+  attachWheel(target: Document | HTMLElement) {
+    const source = target as HTMLElement
+    source.addEventListener('wheel', (event) => this.onWheel(event), { passive: false })
+  }
+
   private onWheel(event: WheelEvent) {
-    if (event.ctrlKey) return
+    if (event.ctrlKey || !this.enabled()) return
     event.preventDefault()
     const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY)
     const delta = horizontal ? event.deltaX * (this.rtl ? -1 : 1) : event.deltaY
@@ -59,6 +65,7 @@ export class PageTurnInput {
   private onTouchEnd(event: TouchEvent) {
     const start = this.touch
     this.touch = null
+    if (!this.enabled()) return
     const end = event.changedTouches[0]
     if (!start || !end) return
     const doc = (event.target as Node).ownerDocument ?? document

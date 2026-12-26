@@ -1,10 +1,11 @@
+import { BookSource, type LinkTarget, type TocItem } from '../books/source'
 import { Archive } from './archive'
 import { rewriteCss, normalizeUnits, type CssLoader } from './css'
 import { readObfuscatedFonts, revealFont } from './encryption'
 import { elements, parseMarkup, textOf } from './markup'
-import { readPackage, type PackageInfo, type TocItem } from './package'
+import { readPackage, type PackageInfo } from './package'
 import { resolvePath } from './paths'
-import { TextIndex, findElement, searchText, splitSentences, type TextMatch, type TextSpan } from './text'
+import { findElement, readSectionText, type SectionText } from './text'
 
 const CONTENT_POLICY = [
   "default-src 'none'",
@@ -28,25 +29,9 @@ const EXTENSION_TYPES: Record<string, string> = {
   mp4: 'video/mp4',
 }
 
-export interface SectionText {
-  text: string
-  blocks: TextSpan[]
-  ids: Map<string, number>
-}
-
-export interface SearchResult extends TextMatch {
-  section: number
-}
-
-export interface LinkTarget {
-  section: number
-  fragment: string
-}
-
-export class EpubBook implements CssLoader {
+export class EpubBook extends BookSource implements CssLoader {
   private readonly urls = new Map<string, Promise<string | null>>()
   private readonly html = new Map<number, Promise<string>>()
-  private readonly texts = new Map<number, Promise<SectionText>>()
   private readonly sectionByPath = new Map<string, number>()
   private closed = false
 
@@ -55,6 +40,7 @@ export class EpubBook implements CssLoader {
     private readonly archive: Archive,
     private readonly obfuscatedFonts: Map<string, string>,
   ) {
+    super()
     info.spine.forEach((item, index) => {
       if (!this.sectionByPath.has(item.path)) this.sectionByPath.set(item.path, index)
     })
@@ -68,16 +54,12 @@ export class EpubBook implements CssLoader {
     return new EpubBook(await readPackage(archive), archive, fonts)
   }
 
-  get sectionCount() {
-    return this.info.spine.length
-  }
-
   close() {
     this.closed = true
     for (const pending of this.urls.values()) void pending.then((url) => url && URL.revokeObjectURL(url))
     this.urls.clear()
     this.html.clear()
-    this.texts.clear()
+    super.close()
   }
 
   async coverBlob(): Promise<Blob | null> {
@@ -98,37 +80,8 @@ export class EpubBook implements CssLoader {
     return html
   }
 
-  sectionText(section: number): Promise<SectionText> {
-    let text = this.texts.get(section)
-    if (!text) {
-      text = this.cleanDocument(section).then((doc) => {
-        const index = new TextIndex(doc.body)
-        const ids = new Map<string, number>()
-        for (const element of doc.body.querySelectorAll('[id], a[name]')) {
-          const id = element.id || element.getAttribute('name')
-          if (id && !ids.has(id)) ids.set(id, index.offsetOfElement(element))
-        }
-        return { text: index.text, blocks: index.blocks(), ids }
-      })
-      this.texts.set(section, text)
-    }
-    return text
-  }
-
-  async sentences(section: number): Promise<TextSpan[]> {
-    const { text, blocks } = await this.sectionText(section)
-    return splitSentences(text, blocks, this.info.language)
-  }
-
-  async *search(query: string, signal: AbortSignal, limit = 500): AsyncGenerator<SearchResult[]> {
-    let remaining = limit
-    for (let section = 0; section < this.sectionCount && remaining > 0; section++) {
-      const { text, blocks } = await this.sectionText(section)
-      if (signal.aborted) return
-      const matches = searchText(text, blocks, query, remaining)
-      remaining -= matches.length
-      if (matches.length) yield matches.map((match) => ({ ...match, section }))
-    }
+  protected async readText(section: number): Promise<SectionText> {
+    return readSectionText(await this.cleanDocument(section))
   }
 
   resolveLink(section: number, href: string): LinkTarget | null {

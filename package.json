@@ -15,10 +15,12 @@
     "@zip.js/zip.js": "^2.28.2",
     "idb": "^8.0.4",
     "lucide-react": "^1.96.0",
+    "pdfjs-dist": "^6.5.438",
     "radix-ui": "^1.9.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sonner": "^2.0.8",
+    "three": "^0.188.0",
     "zustand": "^5.1.1"
   },
   "devDependencies": {
@@ -27,6 +29,7 @@
     "@types/jsdom": "^30.0.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.4.0",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",

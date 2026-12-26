@@ -1,12 +1,12 @@
 import { Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { EpubBook, SearchResult } from '../epub/book'
+import type { BookSource, SearchResult } from '../books/source'
 import { chapterIndexAt, type Chapter } from './useContents'
 
 const LIMIT = 500
 
 interface SearchPanelProps {
-  epub: EpubBook
+  source: BookSource
   query: string
   onQuery: (query: string) => void
   chapters: Chapter[]
@@ -20,7 +20,7 @@ interface SearchState {
   done: boolean
 }
 
-export function SearchPanel({ epub, query, onQuery, chapters, pageOf, onGo }: SearchPanelProps) {
+export function SearchPanel({ source, query, onQuery, chapters, pageOf, onGo }: SearchPanelProps) {
   const [state, setState] = useState<SearchState>({ query: '', results: [], done: true })
   const [active, setActive] = useState<SearchResult | null>(null)
   const term = query.trim()
@@ -30,7 +30,7 @@ export function SearchPanel({ epub, query, onQuery, chapters, pageOf, onGo }: Se
     const controller = new AbortController()
     const run = async () => {
       let results: SearchResult[] = []
-      for await (const batch of epub.search(term, controller.signal, LIMIT)) {
+      for await (const batch of source.search(term, controller.signal, LIMIT)) {
         results = [...results, ...batch]
         setState({ query: term, results, done: false })
       }
@@ -41,7 +41,7 @@ export function SearchPanel({ epub, query, onQuery, chapters, pageOf, onGo }: Se
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [epub, term])
+  }, [source, term])
 
   const current = state.query === term && term !== ''
   const results = current ? state.results : []

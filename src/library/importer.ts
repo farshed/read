@@ -1,10 +1,12 @@
 import { toast } from 'sonner'
 import { useLibrary } from '../store/library'
 
+const BOOK_TYPES = ['application/epub+zip', 'application/pdf']
+
 export async function importBooks(files: File[], collectionId?: string) {
-  const books = files.filter((file) => /\.epub$/i.test(file.name) || file.type === 'application/epub+zip')
+  const books = files.filter((file) => /\.(epub|pdf)$/i.test(file.name) || BOOK_TYPES.includes(file.type))
   if (!books.length) {
-    toast.error('Only EPUB files can be added.')
+    toast.error('Only EPUB and PDF files can be added.')
     return
   }
   const { importFiles, addToCollection } = useLibrary.getState()
@@ -21,7 +23,7 @@ export function pickBooks(collectionId?: string) {
   const input = document.createElement('input')
   input.type = 'file'
   input.multiple = true
-  input.accept = '.epub,application/epub+zip'
+  input.accept = ['.epub', '.pdf', ...BOOK_TYPES].join(',')
   input.onchange = () => void importBooks(Array.from(input.files ?? []), collectionId)
   input.click()
 }

@@ -1,4 +1,4 @@
-import type { EpubBook } from '../epub/book'
+import type { BookSource } from '../books/source'
 import type { Highlight } from '../types'
 import { SectionFrame } from './frame'
 import type { EngineHandlers, MarkName, ReaderStyle, ReadingLocation, Target } from './types'
@@ -13,7 +13,7 @@ export interface Mark {
 
 export interface RendererContext {
   host: HTMLElement
-  book: EpubBook
+  book: BookSource
   lengths: number[]
   handlers: EngineHandlers
 }
@@ -25,8 +25,8 @@ export function prefersReducedMotion() {
 export abstract class Renderer {
   location: ReadingLocation | null = null
   protected alive = true
-  private highlights: Highlight[] = []
-  private readonly marks = new Map<MarkName, Mark | null>()
+  protected highlights: Highlight[] = []
+  protected readonly marks = new Map<MarkName, Mark | null>()
 
   constructor(
     protected readonly context: RendererContext,
@@ -40,6 +40,10 @@ export abstract class Renderer {
   abstract resize(): Promise<void>
   protected abstract loadedFrames(): SectionFrame[]
   protected abstract placeNotes(frame: SectionFrame): void
+
+  zoom: (step: -1 | 0 | 1) => boolean = () => false
+
+  setBookmarked: (bookmarked: boolean) => void = () => undefined
 
   pageCounts(): number[] {
     return this.estimateCounts([], 1)

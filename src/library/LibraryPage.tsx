@@ -20,6 +20,11 @@ const FILTERS: Record<LibraryFilter, { title: string; empty: string; matches: (b
     empty: 'Use the menu on a book to add it to Want to Read.',
     matches: (book) => book.wantToRead,
   },
+  pdfs: {
+    title: 'PDFs',
+    empty: 'PDF files you add show up here.',
+    matches: (book) => book.format === 'pdf',
+  },
   finished: {
     title: 'Finished',
     empty: 'Books you finish show up here.',

@@ -1,3 +1,4 @@
+import type { BookInfo, PageSide, TocItem } from '../books/source'
 import type { Archive } from './archive'
 import { childrenNamed, elements, parseMarkup, parseXml, textOf } from './markup'
 import { resolvePath } from './paths'
@@ -10,31 +11,13 @@ export interface ManifestItem {
 }
 
 export interface SpineItem extends ManifestItem {
-  spread?: 'left' | 'right' | 'center'
+  spread?: PageSide
 }
 
-export interface TocItem {
-  id: string
-  label: string
-  path: string | null
-  fragment: string
-  children: TocItem[]
-}
-
-export interface PackageInfo {
-  title: string
-  author: string
-  description?: string
-  publisher?: string
-  published?: string
-  language?: string
+export interface PackageInfo extends BookInfo {
   identifier: string
-  subjects: string[]
-  fixedLayout: boolean
-  rtl: boolean
   spine: SpineItem[]
   manifest: Map<string, ManifestItem>
-  toc: TocItem[]
   coverPath: string | null
 }
 

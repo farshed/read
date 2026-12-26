@@ -1,11 +1,13 @@
 import {
-  ALargeSmall, Bookmark, ChevronLeft, ChevronRight, Headphones, Library, LoaderCircle, Maximize, NotebookPen, Search, TableOfContents,
+  ALargeSmall, Bookmark, Box, ChevronLeft, ChevronRight, Headphones, Library, LoaderCircle, Maximize, NotebookPen, Search, TableOfContents,
 } from 'lucide-react'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { DESKS } from '../book3d/looks'
+import { Unsupported3dError } from '../book3d/raster'
 import { ReaderEngine } from '../engine/engine'
 import { anchorOffset, type ReadingLocation, type SelectionInfo, type Target } from '../engine/types'
-import type { EpubBook, LinkTarget, SearchResult } from '../epub/book'
+import type { BookSource, LinkTarget, SearchResult } from '../books/source'
 import { hrefOf } from '../route'
 import { useLibrary } from '../store/library'
 import { DEFAULT_FONT_STEP, readerStyle, useSettings } from '../store/settings'
@@ -61,13 +63,15 @@ function createHighlight(bookId: string, selection: SelectionInfo, color: Highli
   }
 }
 
-export function Reader({ book, epub }: { book: Book; epub: EpubBook }) {
-  const { info } = epub
+export function Reader({ book, source }: { book: Book; source: BookSource }) {
+  const { info } = source
   const settings = useSettings()
   const systemDark = useMediaQuery('(prefers-color-scheme: dark)')
   const dark = settings.appearance === 'dark' || (settings.appearance === 'system' && systemDark)
   const style = readerStyle(settings, dark)
   const styleKey = JSON.stringify(style)
+  const in3d = settings.layout === 'book'
+  const turnsPages = info.fixedLayout || settings.layout !== 'scroll'
 
   const hostRef = useRef<HTMLDivElement>(null)
   const [engine, setEngine] = useState<ReaderEngine | null>(null)
@@ -86,7 +90,7 @@ export function Reader({ book, epub }: { book: Book; epub: EpubBook }) {
   const [pinned, setPinned] = useState(false)
 
   const { highlights, bookmarks, save, remove } = useAnnotations(book.id)
-  const chapters = useContents(epub)
+  const chapters = useContents(source)
   useReadingTimer()
 
   const goTo = useCallback(
@@ -121,7 +125,7 @@ export function Reader({ book, epub }: { book: Book; epub: EpubBook }) {
       for (const bookmark of visibleBookmarks) remove(bookmark.id)
       return
     }
-    const { text } = await epub.sectionText(location.section)
+    const { text } = await source.sectionText(location.section)
     save({
       id: crypto.randomUUID(),
       bookId: book.id,
@@ -158,7 +162,7 @@ export function Reader({ book, epub }: { book: Book; epub: EpubBook }) {
   }
 
   const openLink = async (section: number, href: string, anchor: Element, rect: DOMRect) => {
-    const target = epub.resolveLink(section, href)
+    const target = source.resolveLink(section, href)
     if (!target) {
       if (/^(https?|mailto):/i.test(href)) window.open(href, '_blank', 'noopener,noreferrer')
       return
@@ -166,15 +170,21 @@ export function Reader({ book, epub }: { book: Book; epub: EpubBook }) {
     const type = `${anchor.getAttribute('epub:type') ?? ''} ${anchor.getAttribute('role') ?? ''}`
     const declared = /noteref/.test(type)
     if (target.fragment && !/backlink/.test(type) && (declared || NOTE_MARK.test(anchor.textContent?.trim() ?? ''))) {
-      const { ids } = await epub.sectionText(target.section)
+      const { ids } = await source.sectionText(target.section)
       const isLater = target.section > section || (ids.get(target.fragment) ?? 0) > (location?.start ?? 0)
-      const text = declared || isLater ? await epub.noteText(target) : null
+      const text = declared || isLater ? await source.noteText(target) : null
       if (text && (declared || text.length <= SHORT_NOTE)) {
         setFloating({ kind: 'note', text, target, rect })
         return
       }
     }
     jump(target.fragment ? target : { section: target.section, offset: 0 })
+  }
+
+  const zoom = (step: -1 | 0 | 1) => {
+    if (engine?.zoom(step)) return
+    if (step) settings.stepFont(step)
+    else settings.update({ fontStep: DEFAULT_FONT_STEP })
   }
 
   const handleKey = (event: KeyboardEvent) => {
@@ -194,10 +204,10 @@ export function Reader({ book, epub }: { book: Book; epub: EpubBook }) {
           setPanel('search')
         },
         d: () => void toggleBookmark(),
-        '=': () => settings.stepFont(1),
-        '+': () => settings.stepFont(1),
-        '-': () => settings.stepFont(-1),
-        '0': () => settings.update({ fontStep: DEFAULT_FONT_STEP }),
+        '=': () => zoom(1),
+        '+': () => zoom(1),
+        '-': () => zoom(-1),
+        '0': () => zoom(0),
       }
       const action = actions[key.toLowerCase()]
       if (!action) return
@@ -217,7 +227,7 @@ export function Reader({ book, epub }: { book: Book; epub: EpubBook }) {
     } else if (key === 'ArrowUp') {
       if (!engine?.scrollLines(-1)) void engine?.previous()
     } else if (key === 'Home') jump({ section: 0, offset: 0 })
-    else if (key === 'End') jump({ section: epub.sectionCount - 1, atEnd: true })
+    else if (key === 'End') jump({ section: source.sectionCount - 1, atEnd: true })
     else handled = false
     if (handled) event.preventDefault()
   }
@@ -234,7 +244,7 @@ export function Reader({ book, epub }: { book: Book; epub: EpubBook }) {
     if (!touch) return
     const position = clientX / window.innerWidth
     if (position > 0.25 && position < 0.75) setPinned(!pinned)
-    else if (settings.layout === 'paged' || info.fixedLayout) void (position > 0.5 !== info.rtl ? engine?.next() : engine?.previous())
+    else if (turnsPages) void (position > 0.5 !== info.rtl ? engine?.next() : engine?.previous())
   })
   const onPointerMove = useEffectEvent((_clientX: number, clientY: number) => {
     noteReadingActivity()
@@ -245,7 +255,7 @@ export function Reader({ book, epub }: { book: Book; epub: EpubBook }) {
   const sectionLengths = useEffectEvent(() => book.sectionLengths)
 
   useEffect(() => {
-    const created = new ReaderEngine(hostRef.current!, epub, sectionLengths(), currentStyle(), {
+    const created = new ReaderEngine(hostRef.current!, source, sectionLengths(), currentStyle(), {
       onLink: (section, href, anchor, rect) => onLink(section, href, anchor, rect),
       onImage: (src, alt) => setImage({ src, alt }),
       onHighlight: (highlight, rect) => setFloating({ kind: 'highlight', id: highlight.id, rect, editing: false }),
@@ -264,7 +274,14 @@ export function Reader({ book, epub }: { book: Book; epub: EpubBook }) {
       },
       onPageCounts: setCounts,
       onBusy: setBusy,
-      onError: () => toast.error('This page could not be opened.'),
+      onError: (error) => {
+        if (error instanceof Unsupported3dError) {
+          useSettings.getState().update({ layout: 'paged' })
+          toast.error(error.message)
+        } else {
+          toast.error('This page could not be opened.')
+        }
+      },
     })
     const speaker = new SpeechPlayer(
       created,
@@ -277,18 +294,21 @@ export function Reader({ book, epub }: { book: Book; epub: EpubBook }) {
     setEngine(created)
     setPlayer(speaker)
     const start = startLocation()
-    void created.goTo({ section: Math.min(start.section, epub.sectionCount - 1), offset: start.offset })
+    void created.goTo({ section: Math.min(start.section, source.sectionCount - 1), offset: start.offset })
     return () => {
       speaker.stop()
       created.destroy()
     }
-  }, [epub])
+  }, [source])
 
   useEffect(() => {
     if (engine) void engine.setStyle(JSON.parse(styleKey))
   }, [engine, styleKey])
 
   useEffect(() => engine?.setHighlights(highlights), [engine, highlights])
+
+  const isBookmarked = visibleBookmarks.length > 0
+  useEffect(() => engine?.setBookmarked(isBookmarked), [engine, isBookmarked])
 
   useEffect(() => {
     const listener = (event: KeyboardEvent) => onKey(event)
@@ -342,7 +362,7 @@ export function Reader({ book, epub }: { book: Book; epub: EpubBook }) {
       if (rest < counts[section]) return { section, page: rest }
       rest -= counts[section]
     }
-    return { section: epub.sectionCount - 1, page: 0 }
+    return { section: source.sectionCount - 1, page: 0 }
   }
   const labelOfPage = (page: number) => {
     const target = targetOfPage(page)
@@ -399,15 +419,17 @@ export function Reader({ book, epub }: { book: Book; epub: EpubBook }) {
     )
   }
 
-  const { background, text, dark: darkPage } = style.colors
-  const turnButtons = info.fixedLayout || settings.layout === 'paged'
+  const desk = DESKS[settings.book3d.desk]
+  const { dark: darkPage } = style.colors
+  const background = in3d ? desk.backdrop : info.fixedLayout ? undefined : style.colors.background
+  const ink = in3d ? desk.ink : info.fixedLayout ? undefined : style.colors.text
 
   return (
     <div
       className="reader"
       data-chrome={chromeVisible || undefined}
       data-dark={darkPage || undefined}
-      style={{ '--page': info.fixedLayout ? undefined : background, '--ink': info.fixedLayout ? undefined : text } as React.CSSProperties}
+      style={{ '--page': background, '--ink': ink } as React.CSSProperties}
       onPointerDown={(event) => !(event.target as Element).closest('[data-floating]') && closeOverlays()}
       onPointerMove={(event) => setNearEdge(event.clientY < 72 || event.clientY > window.innerHeight - 72)}
     >
@@ -459,6 +481,15 @@ export function Reader({ book, epub }: { book: Book; epub: EpubBook }) {
           )}
           <button
             className="icon-button"
+            aria-label="3D book"
+            title="3D book"
+            aria-pressed={in3d}
+            onClick={() => settings.update({ layout: in3d ? 'paged' : 'book' })}
+          >
+            <Box />
+          </button>
+          <button
+            className="icon-button"
             aria-label="Full screen"
             title="Full screen"
             onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())}
@@ -497,7 +528,7 @@ export function Reader({ book, epub }: { book: Book; epub: EpubBook }) {
 
       <div className="reader-stage">
         <div ref={hostRef} className="reader-host" />
-        {turnButtons && location && (
+        {turnsPages && location && (
           <>
             <button
               className="turn-button left"
@@ -563,7 +594,7 @@ export function Reader({ book, epub }: { book: Book; epub: EpubBook }) {
       )}
       {panel === 'search' && (
         <SearchPanel
-          epub={epub}
+          source={source}
           query={query}
           onQuery={setQuery}
           chapters={chapters}
@@ -574,7 +605,7 @@ export function Reader({ book, epub }: { book: Book; epub: EpubBook }) {
           }}
         />
       )}
-      {panel === 'appearance' && <AppearancePanel dark={dark} fixedLayout={info.fixedLayout} />}
+      {panel === 'appearance' && <AppearancePanel dark={dark} fixedLayout={info.fixedLayout} onZoom={zoom} />}
       {speech !== 'stopped' && player && <SpeechBar player={player} status={speech} language={info.language} />}
 
       {renderMarkCard()}

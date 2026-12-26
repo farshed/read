@@ -112,6 +112,39 @@ export class SectionFrame {
     return null
   }
 
+  rectsOf(start: number, end: number): DOMRect[] {
+    return Array.from(this.index.range(start, end)?.getClientRects() ?? [])
+  }
+
+  nearestOffset(x: number, y: number, span: { start: number; end: number }): { offset: number; distance: number } | null {
+    const distanceTo = (start: number, end: number) => {
+      let nearest = Infinity
+      for (const rect of this.rectsOf(start, end)) {
+        if (!rect.width) continue
+        const across = Math.max(rect.left - x, x - rect.right, 0)
+        const down = Math.max(rect.top - y, y - rect.bottom, 0)
+        nearest = Math.min(nearest, across + down * 4)
+      }
+      return nearest
+    }
+    let best = { start: 0, end: 0, distance: Infinity }
+    const { nodes, starts } = this.index
+    for (let index = this.index.locate(span.start).index; index < nodes.length && starts[index] < span.end; index++) {
+      const start = Math.max(span.start, starts[index])
+      const end = Math.min(span.end, starts[index] + nodes[index].length)
+      const distance = end > start ? distanceTo(start, end) : Infinity
+      if (distance < best.distance) best = { start, end, distance }
+    }
+    if (best.distance === Infinity) return null
+    let { start, end } = best
+    while (end - start > 1) {
+      const middle = (start + end) >> 1
+      if (distanceTo(start, middle) <= distanceTo(middle, end)) end = middle
+      else start = middle
+    }
+    return { offset: start, distance: best.distance }
+  }
+
   firstOffset(matches: (rect: DOMRect) => boolean): number {
     let low = 0
     let high = this.index.length
