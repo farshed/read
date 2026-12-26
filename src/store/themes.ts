@@ -4,7 +4,7 @@ export type ThemeId = 'original' | 'quiet' | 'paper' | 'bold' | 'calm' | 'focus'
 
 export interface ThemeTypography {
   font: string
-  bold: boolean
+  weight: number
   lineHeight: number | null
   letterSpacing: number
   wordSpacing: number
@@ -20,27 +20,50 @@ export interface Theme {
   dark: PageColors
 }
 
-export const FONTS: { id: string; name: string; stack: string | null }[] = [
+export const REGULAR = 400
+export const BOLD = 700
+
+export interface Font {
+  id: string
+  name: string
+  stack: string | null
+  manyWeights?: boolean
+}
+
+export const FONTS: Font[] = [
   { id: 'original', name: 'Original', stack: null },
   { id: 'athelas', name: 'Athelas', stack: 'Athelas, "Iowan Old Style", Georgia, serif' },
-  { id: 'avenir', name: 'Avenir Next', stack: '"Avenir Next", Avenir, "Segoe UI", sans-serif' },
+  { id: 'avenir', name: 'Avenir Next', stack: '"Avenir Next", Avenir, "Segoe UI", sans-serif', manyWeights: true },
   { id: 'charter', name: 'Charter', stack: 'Charter, "Bitstream Charter", Cambria, serif' },
   { id: 'georgia', name: 'Georgia', stack: 'Georgia, serif' },
   { id: 'iowan', name: 'Iowan', stack: '"Iowan Old Style", "Palatino Linotype", Georgia, serif' },
-  { id: 'newyork', name: 'New York', stack: '"New York", ui-serif, Georgia, serif' },
+  { id: 'newyork', name: 'New York', stack: '"New York", ui-serif, Georgia, serif', manyWeights: true },
   { id: 'palatino', name: 'Palatino', stack: 'Palatino, "Palatino Linotype", "Book Antiqua", serif' },
-  { id: 'sanfrancisco', name: 'San Francisco', stack: '-apple-system, system-ui, "Segoe UI", sans-serif' },
-  { id: 'seravek', name: 'Seravek', stack: 'Seravek, "Gill Sans", Calibri, sans-serif' },
+  { id: 'sanfrancisco', name: 'San Francisco', stack: '-apple-system, system-ui, "Segoe UI", sans-serif', manyWeights: true },
+  { id: 'seravek', name: 'Seravek', stack: 'Seravek, "Gill Sans", Calibri, sans-serif', manyWeights: true },
   { id: 'times', name: 'Times New Roman', stack: '"Times New Roman", Times, serif' },
 ]
 
+export function fontById(id: string): Font {
+  return FONTS.find((font) => font.id === id) ?? FONTS[0]
+}
+
 export function fontStack(id: string) {
-  return FONTS.find((font) => font.id === id)?.stack ?? null
+  return fontById(id).stack
+}
+
+export function weightRange({ manyWeights }: Font) {
+  return manyWeights ? { min: 300, max: 800, step: 100 } : { min: REGULAR, max: BOLD, step: 50 }
+}
+
+export function weightFor(font: Font, weight: number) {
+  const { min, max, step } = weightRange(font)
+  return Math.max(min, Math.min(max, Math.round(weight / step) * step))
 }
 
 const base: ThemeTypography = {
   font: 'original',
-  bold: false,
+  weight: REGULAR,
   lineHeight: null,
   letterSpacing: 0,
   wordSpacing: 0,
@@ -81,7 +104,7 @@ export const THEMES: Theme[] = [
   {
     id: 'bold',
     name: 'Bold',
-    typography: { ...base, font: 'sanfrancisco', bold: true, lineHeight: 1.5 },
+    typography: { ...base, font: 'sanfrancisco', weight: 600, lineHeight: 1.5 },
     light: colors('#ffffff', '#111113', '#0066cc'),
     dark: colors('#000000', '#ffffff', '#5eb0ff', true),
   },

@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import type { Book3dLook } from '../book3d/looks'
 import type { PageTransition, ReaderStyle, ReadingLayout } from '../engine/types'
 import type { HighlightColor } from '../types'
-import { fontStack, themeById, type ThemeId, type ThemeTypography } from './themes'
+import { BOLD, REGULAR, fontById, themeById, weightFor, type ThemeId, type ThemeTypography } from './themes'
 
 export type Appearance = 'light' | 'dark' | 'system'
 export type SortKey = 'recent' | 'title' | 'author' | 'manual'
@@ -35,6 +35,14 @@ interface SettingsStore extends Settings {
   customize(changes: Partial<ThemeTypography>): void
   resetTheme(): void
   stepFont(direction: 1 | -1): void
+}
+
+export function upgradeSettings<T extends { customizations?: Record<string, object | undefined> }>(stored: T): T {
+  const customizations = Object.entries(stored.customizations ?? {}).map(([theme, changes]) => {
+    const { bold, ...rest } = (changes ?? {}) as Partial<ThemeTypography> & { bold?: boolean }
+    return [theme, bold === undefined ? rest : { ...rest, weight: bold ? BOLD : REGULAR }]
+  })
+  return { ...stored, customizations: Object.fromEntries(customizations) }
 }
 
 export const useSettings = create<SettingsStore>()(
@@ -69,7 +77,7 @@ export const useSettings = create<SettingsStore>()(
       stepFont: (direction) =>
         set((state) => ({ fontStep: Math.max(0, Math.min(FONT_SCALES.length - 1, state.fontStep + direction)) })),
     }),
-    { name: 'books-settings' },
+    { name: 'books-settings', version: 1, migrate: (stored) => upgradeSettings(stored as SettingsStore) },
   ),
 )
 
@@ -79,15 +87,19 @@ export function typographyOf(settings: Pick<Settings, 'theme' | 'customizations'
 
 export function readerStyle(settings: Settings, dark: boolean): ReaderStyle {
   const theme = themeById(settings.theme)
-  const { font, ...typography } = typographyOf(settings)
+  const { font: fontId, ...typography } = typographyOf(settings)
+  const font = fontById(fontId)
+  const weight = weightFor(font, typography.weight)
   return {
     ...typography,
+    weight,
+    thicken: !font.manyWeights && weight < BOLD,
     layout: settings.layout,
     book3d: settings.book3d,
     columns: settings.columns,
     transition: settings.transition,
     fontScale: FONT_SCALES[settings.fontStep] ?? 1,
-    fontFamily: fontStack(font),
+    fontFamily: font.stack,
     colors: dark ? theme.dark : theme.light,
   }
 }

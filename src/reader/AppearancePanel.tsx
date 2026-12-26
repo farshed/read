@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ChevronDown, ZoomIn, ZoomOut } from 'lucide-react'
 import { DESKS, LIGHTS, type DeskId, type LightId } from '../book3d/looks'
 import { FONT_SCALES, typographyOf, useSettings, type Appearance, type Settings } from '../store/settings'
-import { FONTS, THEMES, fontStack } from '../store/themes'
+import { FONTS, THEMES, fontById, fontStack, weightFor, weightRange } from '../store/themes'
 
 interface ChoiceProps<T extends string> {
   label: string
@@ -46,6 +46,8 @@ function Slider({ label, value, min, max, step, display, onChange }: SliderProps
   )
 }
 
+const WEIGHT_NAMES: Record<number, string> = { 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 800: 'Heavy' }
+
 interface AppearancePanelProps {
   dark: boolean
   fixedLayout: boolean
@@ -58,6 +60,8 @@ export function AppearancePanel({ dark, fixedLayout, onZoom }: AppearancePanelPr
   const layout = fixedLayout && settings.layout === 'scroll' ? 'paged' : settings.layout
   const [showMore, setShowMore] = useState(false)
   const typography = typographyOf(settings)
+  const font = fontById(typography.font)
+  const weight = weightFor(font, typography.weight)
   const justify = typography.justify === null ? 'book' : typography.justify ? 'on' : 'off'
 
   return (
@@ -93,7 +97,7 @@ export function AppearancePanel({ dark, fixedLayout, onZoom }: AppearancePanelPr
                     background,
                     color: text,
                     fontFamily: fontStack(theme.typography.font) ?? 'ui-serif, Georgia, serif',
-                    fontWeight: theme.typography.bold ? 700 : 400,
+                    fontWeight: theme.typography.weight,
                   }}
                 >
                   <span>Aa</span>
@@ -224,10 +228,13 @@ export function AppearancePanel({ dark, fixedLayout, onZoom }: AppearancePanelPr
                   ))}
                 </select>
               </label>
-              <label className="setting">
-                <span>Bold text</span>
-                <input type="checkbox" className="switch" checked={typography.bold} onChange={(event) => customize({ bold: event.target.checked })} />
-              </label>
+              <Slider
+                label="Font weight"
+                value={weight}
+                {...weightRange(font)}
+                display={WEIGHT_NAMES[weight] ?? String(weight)}
+                onChange={(value) => customize({ weight: value })}
+              />
               <Choice
                 label="Justify text"
                 value={justify}

@@ -20,7 +20,8 @@ export interface ReaderStyle {
   transition: PageTransition
   fontScale: number
   fontFamily: string | null
-  bold: boolean
+  weight: number
+  thicken: boolean
   lineHeight: number | null
   letterSpacing: number
   wordSpacing: number

@@ -80,7 +80,11 @@ html{overflow:hidden!important;margin:0!important;padding:0!important;border:0!i
       `body,body :not(pre,code,kbd,samp,pre *,code *,svg *,math,math *){font-family:${style.fontFamily}!important}`,
     )
   }
-  if (style.bold) rules.push(`body,p,li,dd,dt,td,blockquote{font-weight:600!important}`)
+  if (style.weight !== 400) {
+    if (style.thicken) rules.push(`body,body *{-webkit-text-stroke-width:${((style.weight - 400) * 0.00013).toFixed(4)}em!important}`)
+    else rules.push(`body,p,li,dd,dt,td,blockquote{font-weight:${style.weight}!important}`)
+    if (style.weight < 400) rules.push(`b,strong{font-weight:700}`)
+  }
   if (style.lineHeight) {
     rules.push(`body,p,li,dd,dt,div,blockquote,td{line-height:${style.lineHeight}!important}`)
   }
