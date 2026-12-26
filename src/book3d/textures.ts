@@ -1,5 +1,3 @@
-import type { DeskId } from './looks'
-
 function randomSource(seed: number) {
   let state = seed
   return () => {
@@ -16,86 +14,81 @@ function makeCanvas(width: number, height: number, draw: (context: CanvasRenderi
   return canvas
 }
 
-function speckle(context: CanvasRenderingContext2D, strength: number, random: () => number) {
-  const { width, height } = context.canvas
-  const image = context.getImageData(0, 0, width, height)
-  for (let index = 0; index < image.data.length; index += 4) {
-    const shade = (random() - 0.5) * strength
-    image.data[index] += shade
-    image.data[index + 1] += shade
-    image.data[index + 2] += shade
-  }
-  context.putImageData(image, 0, 0)
-}
-
-function wood(base: string, grain: string, seed: number) {
-  return makeCanvas(1024, 1024, (context) => {
-    const random = randomSource(seed)
-    context.fillStyle = base
-    context.fillRect(0, 0, 1024, 1024)
-    for (let plank = 0; plank < 4; plank++) {
-      const top = plank * 256
-      context.save()
-      context.beginPath()
-      context.rect(0, top, 1024, 256)
-      context.clip()
-      context.fillStyle = `rgb(${random() > 0.5 ? '255 220 180' : '0 0 0'} / ${random() * 0.07})`
-      context.fillRect(0, top, 1024, 256)
-      const phase = random() * 9
-      const bend = 8 + random() * 16
-      for (let line = -20; line < 90; line++) {
-        const y = top + line * 3.4 + random() * 3
-        context.strokeStyle = grain
-        context.globalAlpha = 0.05 + random() * 0.2
-        context.lineWidth = 0.6 + random() * 2
-        context.beginPath()
-        for (let x = 0; x <= 1024; x += 32) {
-          const wave = Math.sin((x / 1024) * Math.PI * 2 + phase) * bend + Math.sin((x / 1024) * Math.PI * 6 + line * 0.07) * 3
-          if (x === 0) context.moveTo(x, y + wave)
-          else context.lineTo(x, y + wave)
-        }
-        context.stroke()
-      }
-      context.globalAlpha = 0.5
-      context.fillStyle = '#000'
-      context.fillRect(0, top, 1024, 1.5)
-      context.restore()
-    }
-    speckle(context, 9, random)
-  })
-}
-
-function fabric(base: string, strength: number, seed: number, blotches: number) {
-  return makeCanvas(512, 512, (context) => {
-    const random = randomSource(seed)
-    context.fillStyle = base
-    context.fillRect(0, 0, 512, 512)
-    for (let index = 0; index < blotches; index++) {
-      const radius = 2 + random() * 5
-      context.fillStyle = `rgb(${random() > 0.5 ? '255 255 255' : '0 0 0'} / 0.05)`
-      context.beginPath()
-      context.ellipse(random() * 512, random() * 512, radius, radius * 0.7, random() * 3, 0, 7)
-      context.fill()
-    }
-    speckle(context, strength, random)
-  })
-}
-
-export function deskTexture(desk: DeskId): HTMLCanvasElement {
-  if (desk === 'walnut') return wood('#4b2f20', '#1d0f08', 7)
-  if (desk === 'oak') return wood('#a8773f', '#5c3a17', 21)
-  if (desk === 'felt') return fabric('#22543d', 34, 3, 0)
-  return fabric('#5a2620', 14, 5, 5200)
-}
-
 export function pageEdgeTexture(): HTMLCanvasElement {
-  return makeCanvas(64, 128, (context) => {
+  return makeCanvas(256, 256, (context) => {
     const random = randomSource(11)
     context.fillStyle = '#efe6d3'
-    context.fillRect(0, 0, 64, 128)
-    for (let y = 0; y < 128; y += 2) {
-      context.fillStyle = `rgb(70 50 25 / ${0.1 + random() * 0.3})`
-      context.fillRect(0, y, 64, 1)
+    context.fillRect(0, 0, 256, 256)
+    for (let y = 0; y < 256; y += 2) {
+      context.fillStyle = `rgb(70 50 25 / ${0.06 + random() ** 2 * 0.42})`
+      context.fillRect(0, y, 256, 1)
+      const start = random() * 256
+      context.fillStyle = `rgb(60 40 20 / ${random() * 0.25})`
+      context.fillRect(start, y, 20 + random() * 120, 1)
+    }
+  })
+}
+
+export function clothTexture(): HTMLCanvasElement {
+  return makeCanvas(128, 128, (context) => {
+    const random = randomSource(5)
+    context.fillStyle = '#8c8c8c'
+    context.fillRect(0, 0, 128, 128)
+    for (let row = 0; row < 16; row++) {
+      for (let column = 0; column < 16; column++) {
+        const across = (row + column) % 2 === 0
+        const shade = 205 + random() * 50
+        const x = column * 8
+        const y = row * 8
+        const thread = across ? context.createLinearGradient(0, y, 0, y + 8) : context.createLinearGradient(x, 0, x + 8, 0)
+        thread.addColorStop(0, 'rgb(140 140 140)')
+        thread.addColorStop(0.5, `rgb(${shade} ${shade} ${shade})`)
+        thread.addColorStop(1, 'rgb(140 140 140)')
+        context.fillStyle = thread
+        context.fillRect(across ? x - 0.5 : x + 0.5, across ? y + 0.5 : y - 0.5, across ? 9 : 7, across ? 7 : 9)
+      }
+    }
+  })
+}
+
+export function paperTexture(): HTMLCanvasElement {
+  return makeCanvas(256, 256, (context) => {
+    const random = randomSource(17)
+    context.fillStyle = '#808080'
+    context.fillRect(0, 0, 256, 256)
+    for (let fiber = 0; fiber < 5200; fiber++) {
+      const x = random() * 256
+      const y = random() * 256
+      const angle = random() * Math.PI * 2
+      const length = 2 + random() * 7
+      context.strokeStyle = `rgb(${random() > 0.5 ? '255 255 255' : '0 0 0'} / ${0.05 + random() * 0.12})`
+      context.lineWidth = 0.5 + random()
+      context.beginPath()
+      context.moveTo(x, y)
+      context.lineTo(x + Math.cos(angle) * length, y + Math.sin(angle) * length)
+      context.stroke()
+    }
+  })
+}
+
+export const SHADOW_MARGIN = 0.4
+
+export function contactShadowTexture(width: number, height: number): HTMLCanvasElement {
+  const scale = 256
+  const fullWidth = (width + SHADOW_MARGIN * 2) * scale
+  const fullHeight = (height + SHADOW_MARGIN * 2) * scale
+  return makeCanvas(Math.round(fullWidth), Math.round(fullHeight), (context) => {
+    context.fillStyle = '#000'
+    context.shadowOffsetX = fullWidth * 2
+    for (const [blur, strength, inset] of [
+      [0.3, 0.4, 0.02],
+      [0.1, 0.45, 0.01],
+      [0.03, 0.6, 0],
+    ]) {
+      context.shadowBlur = blur * scale
+      context.shadowColor = `rgb(0 0 0 / ${strength})`
+      const edge = (SHADOW_MARGIN + inset) * scale
+      context.fillRect(edge - fullWidth * 2, edge, fullWidth - edge * 2, fullHeight - edge * 2)
     }
   })
 }

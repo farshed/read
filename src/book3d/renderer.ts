@@ -3,8 +3,9 @@ import { PageTurnInput } from '../engine/input'
 import { Renderer, prefersReducedMotion, type RendererContext } from '../engine/renderer'
 import { anchorOffset, type ReaderStyle, type Target } from '../engine/types'
 import type { Highlight } from '../types'
+import { loadDesk } from './desks'
 import { LeafStore, leafKey, sameLeaf, type Leaf, type PagePoint } from './leaves'
-import { playPageSound } from './sound'
+import { playPageSound, preparePageSound } from './sound'
 import type { BookScene, PageHit, PagePair } from './scene'
 
 const COUNT_DELAY = 900
@@ -76,6 +77,10 @@ export class Book3dRenderer extends Renderer {
     return this.context.book.info.rtl
   }
 
+  private get paperColor() {
+    return this.context.book.info.fixedLayout ? '#ffffff' : this.style.colors.background
+  }
+
   private openStore(): Promise<LeafStore> {
     this.storePromise ??= LeafStore.create(this.context.book, this.style, (section) => this.createFrame(section, this.stage)).then(
       (store) => {
@@ -100,6 +105,7 @@ export class Book3dRenderer extends Renderer {
       }
       this.view = view
       view.setLook(this.style.book3d)
+      view.setPaperColor(this.paperColor)
       view.setBookmarked(this.bookmarked)
       this.listen(view)
       void this.loadCover(view)
@@ -233,6 +239,8 @@ export class Book3dRenderer extends Renderer {
     this.pending = true
     this.anchor = target
     this.view?.finishTurn()
+    if (!this.view) loadDesk(this.style.book3d.desk).catch(() => undefined)
+    if (!this.view && this.style.book3d.sound) preparePageSound()
     const busyTimer = this.startBusyTimer()
     try {
       const store = await this.openStore()
@@ -264,7 +272,7 @@ export class Book3dRenderer extends Renderer {
   }
 
   private animate(view: BookScene, forward: boolean, prepared: Prepared) {
-    if (this.style.book3d.sound) playPageSound()
+    if (this.style.book3d.sound) void playPageSound()
     if (prefersReducedMotion()) view.show(prepared.pages)
     else view.startTurn(forward !== this.rtl, prepared.pages, { onEnd: () => undefined })
   }
@@ -388,6 +396,7 @@ export class Book3dRenderer extends Renderer {
     const samePages = pageStyle(style) === pageStyle(this.style)
     this.style = style
     this.view?.setLook(style.book3d)
+    this.view?.setPaperColor(this.paperColor)
     if (samePages || !this.storePromise) return
     const { store, anchor } = this
     this.token++
@@ -590,7 +599,7 @@ export class Book3dRenderer extends Renderer {
         this.commit(prepared)
       },
     })
-    if (this.style.book3d.sound) playPageSound()
+    if (this.style.book3d.sound) void playPageSound()
     return 'turning'
   }
 

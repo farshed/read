@@ -1,29 +1,47 @@
-let audio: AudioContext | null = null
+const ADDRESSES = [
+  new URL('./sounds/flip1.mp3', import.meta.url),
+  new URL('./sounds/flip2.mp3', import.meta.url),
+  new URL('./sounds/flip3.mp3', import.meta.url),
+]
+const VOLUME = 0.1
 
-export function playPageSound() {
+let audio: AudioContext | null = null
+let recordings: Promise<AudioBuffer[]> | null = null
+let lastPlayed = -1
+
+async function loadRecording(address: URL) {
+  const response = await fetch(address)
+  if (!response.ok) throw new Error(`Page sound failed to load: ${response.status}`)
+  return new OfflineAudioContext(1, 1, 44100).decodeAudioData(await response.arrayBuffer())
+}
+
+function loadRecordings() {
+  if (!recordings) {
+    recordings = Promise.all(ADDRESSES.map(loadRecording))
+    recordings.catch(() => (recordings = null))
+  }
+  return recordings
+}
+
+export function preparePageSound() {
+  loadRecordings().catch(() => undefined)
+}
+
+export async function playPageSound() {
   try {
     audio ??= new AudioContext()
     if (audio.state === 'suspended') void audio.resume()
-    const length = 0.42
-    const buffer = audio.createBuffer(1, Math.round(audio.sampleRate * length), audio.sampleRate)
-    const samples = buffer.getChannelData(0)
-    for (let index = 0; index < samples.length; index++) {
-      const time = index / samples.length
-      const swell = Math.sin(Math.PI * Math.min(1, time * 1.15)) ** 2
-      samples[index] = (Math.random() * 2 - 1) * swell
-    }
+    const buffers = await loadRecordings()
+    const others = buffers.map((_, index) => index).filter((index) => index !== lastPlayed)
+    lastPlayed = others[Math.floor(Math.random() * others.length)]
     const source = audio.createBufferSource()
-    source.buffer = buffer
-    const filter = audio.createBiquadFilter()
-    filter.type = 'bandpass'
-    filter.Q.value = 0.7
-    filter.frequency.setValueAtTime(1400, audio.currentTime)
-    filter.frequency.linearRampToValueAtTime(3600, audio.currentTime + length)
+    source.buffer = buffers[lastPlayed]
+    source.playbackRate.value = 0.94 + Math.random() * 0.12
     const gain = audio.createGain()
-    gain.gain.value = 0.09
-    source.connect(filter).connect(gain).connect(audio.destination)
+    gain.gain.value = VOLUME * (0.85 + Math.random() * 0.3)
+    source.connect(gain).connect(audio.destination)
     source.start()
   } catch {
-    audio = null
+    return
   }
 }
