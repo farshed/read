@@ -1,5 +1,5 @@
 import {
-  ALargeSmall, Bookmark, Box, ChevronLeft, ChevronRight, Headphones, Library, LoaderCircle, Maximize, NotebookPen, Search, TableOfContents,
+  ALargeSmall, Bookmark, Box, ChevronLeft, ChevronRight, FileDown, Headphones, Library, LoaderCircle, Maximize, NotebookPen, Search, TableOfContents,
 } from 'lucide-react'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -7,6 +7,7 @@ import { DESKS } from '../book3d/looks'
 import { Unsupported3dError } from '../book3d/raster'
 import { ReaderEngine } from '../engine/engine'
 import { anchorOffset, type ReadingLocation, type SelectionInfo, type Target } from '../engine/types'
+import { EpubBook } from '../epub/book'
 import type { BookSource, LinkTarget, SearchResult } from '../books/source'
 import { hrefOf } from '../route'
 import { useLibrary } from '../store/library'
@@ -20,6 +21,7 @@ import { Footer } from './Footer'
 import { ImageViewer } from './ImageViewer'
 import { LookUpCard } from './LookUpCard'
 import { MarkCard } from './MarkCard'
+import { PdfPreview } from './PdfPreview'
 import { SearchPanel } from './SearchPanel'
 import { SpeechBar } from './SpeechBar'
 import { SpeechPlayer, type SpeechStatus } from './speech'
@@ -83,6 +85,7 @@ export function Reader({ book, source }: { book: Book; source: BookSource }) {
   const [tab, setTab] = useState<ContentsTab>('contents')
   const [floating, setFloating] = useState<Floating>(null)
   const [image, setImage] = useState<{ src: string; alt: string } | null>(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [history, setHistory] = useState<BookLocation[]>([])
   const [speech, setSpeech] = useState<SpeechStatus>('stopped')
@@ -188,6 +191,7 @@ export function Reader({ book, source }: { book: Book; source: BookSource }) {
   }
 
   const handleKey = (event: KeyboardEvent) => {
+    if (previewOpen) return
     noteReadingActivity()
     const target = event.target as HTMLElement
     const typing = /^(input|textarea|select)$/.test(target.localName ?? '')
@@ -462,6 +466,19 @@ export function Reader({ book, source }: { book: Book; source: BookSource }) {
           >
             <NotebookPen />
           </button>
+          {source instanceof EpubBook && (
+            <button
+              className="icon-button"
+              aria-label="Export PDF"
+              title="Export PDF"
+              onClick={() => {
+                closeOverlays()
+                setPreviewOpen(true)
+              }}
+            >
+              <FileDown />
+            </button>
+          )}
         </div>
         <h1 title={book.title}>{chromeVisible ? book.title : (chapter?.label ?? book.title)}</h1>
         <div className="toolbar-group end">
@@ -605,7 +622,7 @@ export function Reader({ book, source }: { book: Book; source: BookSource }) {
           }}
         />
       )}
-      {panel === 'appearance' && <AppearancePanel dark={dark} fixedLayout={info.fixedLayout} onZoom={zoom} />}
+      {panel === 'appearance' && <AppearancePanel settings={settings} dark={dark} fixedLayout={info.fixedLayout} onZoom={zoom} />}
       {speech !== 'stopped' && player && <SpeechBar player={player} status={speech} language={info.language} />}
 
       {renderMarkCard()}
@@ -626,6 +643,9 @@ export function Reader({ book, source }: { book: Book; source: BookSource }) {
         </FloatingCard>
       )}
       {image && <ImageViewer {...image} onClose={() => setImage(null)} />}
+      {previewOpen && source instanceof EpubBook && (
+        <PdfPreview source={source} title={book.title} author={book.author} onClose={() => setPreviewOpen(false)} />
+      )}
     </div>
   )
 }

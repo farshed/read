@@ -1,4 +1,4 @@
-import { create } from 'zustand'
+import { create, createStore } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Book3dLook } from '../book3d/looks'
 import type { PageTransition, ReaderStyle, ReadingLayout } from '../engine/types'
@@ -30,12 +30,14 @@ export interface Settings {
   yearlyGoalBooks: number
 }
 
-interface SettingsStore extends Settings {
+interface SettingsActions {
   update(changes: Partial<Settings>): void
   customize(changes: Partial<ThemeTypography>): void
   resetTheme(): void
   stepFont(direction: 1 | -1): void
 }
+
+export type SettingsStore = Settings & SettingsActions
 
 export function upgradeSettings<T extends { fontStep?: number; customizations?: Record<string, object | undefined> }>(stored: T): T {
   const customizations = Object.entries(stored.customizations ?? {}).map(([theme, changes]) => {
@@ -45,6 +47,23 @@ export function upgradeSettings<T extends { fontStep?: number; customizations?: 
   const previousStep = stored.fontStep ?? 4
   const fontStep = previousStep === 4 ? DEFAULT_FONT_STEP : previousStep >= 7 ? previousStep + 1 : previousStep
   return { ...stored, fontStep, customizations: Object.fromEntries(customizations) }
+}
+
+function settingsActions(set: (changes: Partial<Settings> | ((state: Settings) => Partial<Settings>)) => void): SettingsActions {
+  return {
+    update: (changes) => set(changes),
+    customize: (changes) =>
+      set((state) => ({
+        customizations: {
+          ...state.customizations,
+          [state.theme]: { ...state.customizations[state.theme], ...changes },
+        },
+      })),
+    resetTheme: () =>
+      set((state) => ({ customizations: { ...state.customizations, [state.theme]: undefined }, fontStep: DEFAULT_FONT_STEP })),
+    stepFont: (direction) =>
+      set((state) => ({ fontStep: Math.max(0, Math.min(FONT_SCALES.length - 1, state.fontStep + direction)) })),
+  }
 }
 
 export const useSettings = create<SettingsStore>()(
@@ -66,22 +85,44 @@ export const useSettings = create<SettingsStore>()(
       manualOrder: [],
       dailyGoalMinutes: 5,
       yearlyGoalBooks: 3,
-      update: (changes) => set(changes),
-      customize: (changes) =>
-        set((state) => ({
-          customizations: {
-            ...state.customizations,
-            [state.theme]: { ...state.customizations[state.theme], ...changes },
-          },
-        })),
-      resetTheme: () =>
-        set((state) => ({ customizations: { ...state.customizations, [state.theme]: undefined }, fontStep: DEFAULT_FONT_STEP })),
-      stepFont: (direction) =>
-        set((state) => ({ fontStep: Math.max(0, Math.min(FONT_SCALES.length - 1, state.fontStep + direction)) })),
+      ...settingsActions(set),
     }),
     { name: 'books-settings', version: 2, migrate: (stored) => upgradeSettings(stored as SettingsStore) },
   ),
 )
+
+type PreviewSettings = SettingsStore & {
+  links: boolean
+  setLinks(links: boolean): void
+  restoreReaderSettings(): void
+}
+
+function appearanceSettings({ theme, appearance, customizations, fontStep }: Settings) {
+  return { theme, appearance, customizations, fontStep }
+}
+
+export function createPreviewSettings() {
+  return createStore<PreviewSettings>()(
+    persist(
+      (set, get, api) => ({
+        ...useSettings.getState(),
+        ...settingsActions(set),
+        links: true,
+        setLinks: (links) => {
+          if (links !== get().links) set({ links })
+        },
+        restoreReaderSettings: () => {
+          set({ ...appearanceSettings(useSettings.getState()), links: true })
+          api.persist?.clearStorage()
+        },
+      }),
+      {
+        name: 'books-pdf-settings',
+        partialize: (state) => ({ ...appearanceSettings(state), links: state.links }),
+      },
+    ),
+  )
+}
 
 export function typographyOf(settings: Pick<Settings, 'theme' | 'customizations'>): ThemeTypography {
   return { ...themeById(settings.theme).typography, ...settings.customizations[settings.theme] }

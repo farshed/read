@@ -209,14 +209,15 @@ export class Book3dRenderer extends Renderer {
       context.fillStyle = NOTE_COLORS[highlight.color]
       context.fillRect(Math.max(4, rect.left - 20), rect.top + rect.height / 2 - 6, 12, 12)
     }
-    if (!info.fixedLayout) {
+    if (!info.fixedLayout && store.margins.bottom >= 20) {
       const counts = this.pageCounts()
       const number = counts.slice(0, leaf.section).reduce((sum, count) => sum + count, 0) + leaf.page + 1
       context.fillStyle = this.style.colors.text
       context.globalAlpha = 0.55
       context.font = '13px Georgia, serif'
       context.textAlign = 'center'
-      context.fillText(String(number), store.size.width / 2, store.size.height - 26)
+      const inset = Math.min(26, store.margins.bottom / 2 - 5)
+      context.fillText(String(number), store.size.width / 2, store.size.height - inset)
       context.globalAlpha = 1
     }
   }

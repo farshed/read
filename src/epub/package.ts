@@ -19,6 +19,7 @@ export interface PackageInfo extends BookInfo {
   spine: SpineItem[]
   manifest: Map<string, ManifestItem>
   coverPath: string | null
+  coverSection: number | null
 }
 
 export async function readPackage(archive: Archive): Promise<PackageInfo> {
@@ -69,6 +70,10 @@ export async function readPackage(archive: Archive): Promise<PackageInfo> {
   const legacyFixed = metas.some(
     (meta) => meta.getAttribute('name') === 'fixed-layout' && meta.getAttribute('content') === 'true',
   )
+  const coverRef = elements(opf, 'reference').find((ref) => ref.getAttribute('type') === 'cover')?.getAttribute('href')
+  const coverDocument = coverRef ? resolvePath(opfPath, coverRef)?.path : undefined
+  const coverPath = await findCover(archive, manifest, byId, metas, spine)
+  const coverSection = findCoverSection(spine, coverDocument, coverPath)
 
   return {
     title: first('title') ?? 'Untitled',
@@ -84,8 +89,19 @@ export async function readPackage(archive: Archive): Promise<PackageInfo> {
     spine,
     manifest,
     toc: await readToc(archive, manifest, byId, spineElement, spine),
-    coverPath: await findCover(archive, manifest, byId, metas, spine),
+    coverPath,
+    coverSection,
   }
+}
+
+function findCoverSection(spine: SpineItem[], documentPath: string | undefined, imagePath: string | null) {
+  const declared = spine.findIndex((item) => item.path === documentPath)
+  if (declared >= 0) return declared
+  const image = spine.findIndex((item) => item.path === imagePath)
+  if (image >= 0) return image
+  const coverName = /^(?:front[-_ ]?)?cover(?:[-_ ]?page)?$/i
+  const named = spine.findIndex(({ id, path }) => coverName.test(id) || coverName.test(path.split('/').pop()!.replace(/\.[^.]+$/, '')))
+  return named >= 0 ? named : null
 }
 
 function plainText(html: string | undefined) {

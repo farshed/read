@@ -1,16 +1,13 @@
 import type { BookSource } from '../books/source'
-import { readerCss, type Geometry } from '../engine/css'
+import { readerCss, verticalMargin, type Geometry } from '../engine/css'
 import type { SectionFrame } from '../engine/frame'
 import { naturalSize } from '../engine/fixed'
-import { pageMargin } from '../engine/paged'
 import type { ReaderStyle, Target } from '../engine/types'
 import type { TextSpan } from '../epub/text'
 import { SectionPainter, assertReadable } from './raster'
 
 const PAGE_WIDTH = 600
 const PAGE_HEIGHT = 860
-const TOP = 56
-const BOTTOM = 64
 const FIXED_HEIGHT = 1000
 const PIXELS = 2
 const PAGES_PER_IMAGE = 4
@@ -40,8 +37,23 @@ export const leafKey = ({ section, page }: Leaf) => `${section}:${page}`
 
 export const sameLeaf = (a: Leaf | null, b: Leaf | null) => a?.section === b?.section && a?.page === b?.page
 
+interface PaginationOptions {
+  beforePagination?: (doc: Document) => void
+  footerHeight?: number
+}
+
+export function leafMargins(style: Pick<ReaderStyle, 'margin' | 'verticalMargin'>, footerHeight = 0) {
+  const vertical = verticalMargin(PAGE_HEIGHT, style.verticalMargin)
+  return {
+    horizontal: Math.round(PAGE_WIDTH * style.margin / 100),
+    top: vertical ?? 56,
+    bottom: Math.max(vertical ?? 64, footerHeight),
+  }
+}
+
 export class LeafStore {
   readonly size: { width: number; height: number }
+  readonly margins: ReturnType<typeof leafMargins>
   readonly counts: (number | undefined)[] = []
   private readonly fixed: boolean
   private readonly opened = new Map<number, OpenSection>()
@@ -57,26 +69,31 @@ export class LeafStore {
     private readonly style: ReaderStyle,
     private readonly createFrame: (section: number) => Promise<SectionFrame>,
     aspect: number | null,
+    private readonly options: PaginationOptions,
   ) {
     this.fixed = aspect !== null
     this.size = aspect === null ? { width: PAGE_WIDTH, height: PAGE_HEIGHT } : { width: Math.round(FIXED_HEIGHT * aspect), height: FIXED_HEIGHT }
-    const margin = pageMargin(PAGE_WIDTH, style.margin)
+    this.margins = leafMargins(style, options.footerHeight)
+    const { horizontal: margin, top, bottom } = this.margins
     this.geometry = {
       mode: 'paged',
       width: PAGE_WIDTH,
-      height: PAGE_HEIGHT - TOP - BOTTOM,
+      height: PAGE_HEIGHT - top - bottom,
       columns: 1,
       margin,
       columnWidth: PAGE_WIDTH - 2 * margin,
     }
   }
 
-  static async create(source: BookSource, style: ReaderStyle, createFrame: (section: number) => Promise<SectionFrame>) {
-    if (!source.info.fixedLayout) return new LeafStore(source, style, createFrame, null)
+  static async create(
+    source: BookSource, style: ReaderStyle, createFrame: (section: number) => Promise<SectionFrame>,
+    options: PaginationOptions = {},
+  ) {
+    if (!source.info.fixedLayout) return new LeafStore(source, style, createFrame, null, options)
     const first = await createFrame(0)
     const { width, height } = naturalSize(first)
     first.destroy()
-    return new LeafStore(source, style, createFrame, Math.max(0.4, Math.min(1.9, width / height)))
+    return new LeafStore(source, style, createFrame, Math.max(0.4, Math.min(1.9, width / height)), options)
   }
 
   open(section: number): Promise<OpenSection> {
@@ -97,16 +114,18 @@ export class LeafStore {
   private async openFlowing(frame: SectionFrame): Promise<OpenSection> {
     const { width, height, margin } = this.geometry
     frame.setSize(width, height)
+    this.options.beforePagination?.(frame.document)
     await frame.applyCss(readerCss(this.style, this.geometry))
     const pages = Math.max(1, Math.round((frame.body.scrollWidth + 2 * margin) / width))
     const rtl = frame.document.defaultView!.getComputedStyle(frame.body).direction === 'rtl'
     this.counts[frame.section] = pages
-    return { frame, pages, rtl, left: 0, top: TOP, scale: 1, width, height }
+    return { frame, pages, rtl, left: 0, top: this.margins.top, scale: 1, width, height }
   }
 
   private async openFixed(frame: SectionFrame): Promise<OpenSection> {
     const { width, height } = naturalSize(frame)
-    const scale = Math.min(this.size.width / width, this.size.height / height)
+    const availableHeight = this.size.height - (this.options.footerHeight ?? 0)
+    const scale = Math.min(this.size.width / width, availableHeight / height)
     frame.setSize(width, height)
     await frame.applyCss(readerCss(this.style, { mode: 'fixed', width, height, columns: 1, margin: 0, columnWidth: width }))
     this.counts[frame.section] = 1
@@ -115,7 +134,7 @@ export class LeafStore {
       pages: 1,
       rtl: false,
       left: (this.size.width - width * scale) / 2,
-      top: (this.size.height - height * scale) / 2,
+      top: (availableHeight - height * scale) / 2,
       scale,
       width,
       height,

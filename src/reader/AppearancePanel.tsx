@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown, ZoomIn, ZoomOut } from 'lucide-react'
 import { DESKS, LIGHTS, type DeskId, type LightId } from '../book3d/looks'
-import { FONT_SCALES, typographyOf, useSettings, type Appearance, type Settings } from '../store/settings'
+import { FONT_SCALES, typographyOf, type Appearance, type Settings, type SettingsStore } from '../store/settings'
 import { FONTS, THEMES, fontById, fontStack, fontWeights, weightFor } from '../store/themes'
 
 interface ChoiceProps<T extends string> {
@@ -17,7 +17,7 @@ function Choice<T extends string>({ label, value, options, onChange }: ChoicePro
       <span>{label}</span>
       <div className="segmented" role="group" aria-label={label}>
         {options.map(([id, name]) => (
-          <button key={id} aria-pressed={value === id} onClick={() => onChange(id)}>
+          <button key={id} aria-pressed={value === id} onClick={() => value !== id && onChange(id)}>
             {name}
           </button>
         ))}
@@ -48,77 +48,17 @@ function Slider({ label, value, min, max, step, display, onChange }: SliderProps
 
 const WEIGHT_NAMES: Record<number, string> = { 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 800: 'Heavy' }
 
-interface AppearancePanelProps {
-  dark: boolean
+interface ReadingOptionsProps {
+  settings: SettingsStore
   fixedLayout: boolean
   onZoom: (step: -1 | 0 | 1) => void
 }
 
-export function AppearancePanel({ dark, fixedLayout, onZoom }: AppearancePanelProps) {
-  const settings = useSettings()
-  const { update, customize, book3d } = settings
+function ReadingOptions({ settings, fixedLayout, onZoom }: ReadingOptionsProps) {
+  const { update, book3d } = settings
   const layout = fixedLayout && settings.layout === 'scroll' ? 'paged' : settings.layout
-  const [showMore, setShowMore] = useState(false)
-  const typography = typographyOf(settings)
-  const font = fontById(typography.font)
-  const weights = fontWeights(font)
-  const weight = weightFor(font, typography.weight)
-  const justify = typography.justify === null ? 'book' : typography.justify ? 'on' : 'off'
-
   return (
-    <aside className="panel panel-right appearance" aria-label="Themes and settings" data-floating>
-      {!fixedLayout && (
-        <>
-          <div className="font-size">
-            <button aria-label="Smaller text" disabled={settings.fontStep === 0} onClick={() => settings.stepFont(-1)}>
-              <small>A</small>
-            </button>
-            <span className="font-dots" aria-label={`Text size ${settings.fontStep + 1} of ${FONT_SCALES.length}`}>
-              {FONT_SCALES.map((scale, index) => (
-                <i key={scale} data-on={index <= settings.fontStep || undefined} />
-              ))}
-            </span>
-            <button
-              aria-label="Larger text"
-              disabled={settings.fontStep === FONT_SCALES.length - 1}
-              onClick={() => settings.stepFont(1)}
-            >
-              <big>A</big>
-            </button>
-          </div>
-          <div className="themes" role="group" aria-label="Theme">
-            {THEMES.map((theme) => {
-              const { background, text } = dark ? theme.dark : theme.light
-              return (
-                <button
-                  key={theme.id}
-                  aria-pressed={settings.theme === theme.id}
-                  onClick={() => update({ theme: theme.id })}
-                  style={{
-                    background,
-                    color: text,
-                    fontFamily: fontStack(theme.typography.font) ?? 'ui-serif, Georgia, serif',
-                    fontWeight: theme.typography.weight,
-                  }}
-                >
-                  <span>Aa</span>
-                  {theme.name}
-                </button>
-              )
-            })}
-          </div>
-        </>
-      )}
-      <Choice<Appearance>
-        label="Appearance"
-        value={settings.appearance}
-        options={[
-          ['light', 'Light'],
-          ['dark', 'Dark'],
-          ['system', 'Match System'],
-        ]}
-        onChange={(appearance) => update({ appearance })}
-      />
+    <>
       <Choice<Settings['layout']>
         label="Reading"
         value={layout}
@@ -212,6 +152,91 @@ export function AppearancePanel({ dark, fixedLayout, onZoom }: AppearancePanelPr
           />
         </>
       )}
+    </>
+  )
+}
+
+type AppearancePanelProps = { dark: boolean } & (
+  | ReadingOptionsProps
+  | { settings: SettingsStore; fixedLayout: boolean; links: boolean; onLinksChange: (links: boolean) => void; onRestore: () => void }
+)
+
+export function AppearancePanel(props: AppearancePanelProps) {
+  const { dark, settings, fixedLayout } = props
+  const preview = 'onRestore' in props
+  const { update, customize } = settings
+  const [showMore, setShowMore] = useState(preview)
+  const typography = typographyOf(settings)
+  const font = fontById(typography.font)
+  const weights = fontWeights(font)
+  const weight = weightFor(font, typography.weight)
+  const justify = typography.justify === null ? 'book' : typography.justify ? 'on' : 'off'
+
+  return (
+    <aside className={preview ? 'pdf-settings appearance' : 'panel panel-right appearance'} aria-label="Themes and settings" data-floating>
+      {!fixedLayout && (
+        <>
+          <div className="font-size">
+            <button aria-label="Smaller text" disabled={settings.fontStep === 0} onClick={() => settings.stepFont(-1)}>
+              <small>A</small>
+            </button>
+            <span className="font-dots" aria-label={`Text size ${settings.fontStep + 1} of ${FONT_SCALES.length}`}>
+              {FONT_SCALES.map((scale, index) => (
+                <i key={scale} data-on={index <= settings.fontStep || undefined} />
+              ))}
+            </span>
+            <button
+              aria-label="Larger text"
+              disabled={settings.fontStep === FONT_SCALES.length - 1}
+              onClick={() => settings.stepFont(1)}
+            >
+              <big>A</big>
+            </button>
+          </div>
+          <div className="themes" role="group" aria-label="Theme">
+            {THEMES.map((theme) => {
+              const { background, text } = dark ? theme.dark : theme.light
+              return (
+                <button
+                  key={theme.id}
+                  aria-pressed={settings.theme === theme.id}
+                  onClick={() => settings.theme !== theme.id && update({ theme: theme.id })}
+                  style={{
+                    background,
+                    color: text,
+                    fontFamily: fontStack(theme.typography.font) ?? 'ui-serif, Georgia, serif',
+                    fontWeight: theme.typography.weight,
+                  }}
+                >
+                  <span>Aa</span>
+                  {theme.name}
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
+      {(!preview || !fixedLayout) && (
+        <Choice<Appearance>
+          label="Appearance"
+          value={settings.appearance}
+          options={[
+            ['light', 'Light'],
+            ['dark', 'Dark'],
+            ['system', 'Match System'],
+          ]}
+          onChange={(appearance) => update({ appearance })}
+        />
+      )}
+      {preview && (
+        <Choice
+          label="Links"
+          value={props.links ? 'links' : 'text'}
+          options={[['links', 'Clickable'], ['text', 'Regular text']]}
+          onChange={(value) => props.onLinksChange(value === 'links')}
+        />
+      )}
+      {!preview && <ReadingOptions settings={settings} fixedLayout={fixedLayout} onZoom={props.onZoom} />}
       {!fixedLayout && (
         <>
           <button className="disclosure" aria-expanded={showMore} onClick={() => setShowMore(!showMore)}>
@@ -275,22 +300,33 @@ export function AppearancePanel({ dark, fixedLayout, onZoom }: AppearancePanelPr
                 display={`${Math.round(typography.wordSpacing * 100)}%`}
                 onChange={(wordSpacing) => customize({ wordSpacing })}
               />
-              <Slider
-                label="Margins"
-                value={typography.margin}
-                min={3}
-                max={24}
-                step={1}
-                display={`${typography.margin}%`}
-                onChange={(margin) => customize({ margin })}
-              />
-              <button className="button" onClick={settings.resetTheme}>
-                Reset Theme
-              </button>
+              <div role="group" aria-label="Margins">
+                <strong>Margins</strong>
+                <Slider
+                  label="Horizontal"
+                  value={typography.margin}
+                  min={preview ? 0 : 3}
+                  max={24}
+                  step={1}
+                  display={`${typography.margin}%`}
+                  onChange={(margin) => customize({ margin })}
+                />
+                <Slider
+                  label="Vertical"
+                  value={typography.verticalMargin ?? -1}
+                  min={-1}
+                  max={24}
+                  step={1}
+                  display={typography.verticalMargin === null ? 'Auto' : `${typography.verticalMargin}%`}
+                  onChange={(value) => customize({ verticalMargin: value < 0 ? null : value })}
+                />
+              </div>
+              {!preview && <button className="button" onClick={settings.resetTheme}>Reset Theme</button>}
             </div>
           )}
         </>
       )}
+      {preview && <button className="button" onClick={props.onRestore}>Restore Reader Settings</button>}
     </aside>
   )
 }

@@ -32,6 +32,12 @@ export function serializeForSvg(root: Element): string {
 export class SectionPainter {
   private readonly inlined = new Map<string, Promise<string>>()
 
+  async inlineResources(markup: string) {
+    const urls = Array.from(new Set(markup.match(BLOB_URL) ?? []))
+    const data = new Map(await Promise.all(urls.map(async (url) => [url, await this.inline(url)] as const)))
+    return markup.replace(BLOB_URL, (url) => data.get(url) ?? 'data:,')
+  }
+
   private inline(url: string): Promise<string> {
     let data = this.inlined.get(url)
     if (!data) {
@@ -68,11 +74,7 @@ export class SectionPainter {
     for (const [name, value] of Object.entries(overrides)) root.style.setProperty(name, value, 'important')
 
     const fontSize = frame.document.defaultView!.getComputedStyle(frame.document.documentElement).fontSize
-    let markup = serializeForSvg(root)
-    const urls = Array.from(new Set(markup.match(BLOB_URL) ?? []))
-    const data = new Map(await Promise.all(urls.map(async (url) => [url, await this.inline(url)] as const)))
-    markup = markup.replace(BLOB_URL, (url) => data.get(url) ?? 'data:,')
-
+    const markup = await this.inlineResources(serializeForSvg(root))
     const { width, height } = area
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width * scale}" height="${height * scale}" viewBox="0 0 ${width} ${height}" style="font-size:${fontSize}"><foreignObject x="0" y="0" width="${width}" height="${height}">${markup}</foreignObject></svg>`
     const image = new Image()

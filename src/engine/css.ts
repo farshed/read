@@ -10,6 +10,10 @@ export interface Geometry {
   columnWidth: number
 }
 
+export function verticalMargin(height: number, percent: number | null) {
+  return percent === null ? null : Math.round(height * percent / 100)
+}
+
 export const LIGHT_MARKS = { yellow: '#ffe066b8', green: '#a8e6a1b8', blue: '#a6d2ffb8', pink: '#ffb3c7b8', purple: '#d9c2ffb8' }
 export const DARK_MARKS = { yellow: '#a88a1599', green: '#3f8a4a99', blue: '#2f6fae99', pink: '#a8456699', purple: '#7450ad99' }
 
@@ -30,7 +34,7 @@ function markCss(dark: boolean, transparentText = false) {
 .reader-note[data-color=underline]{background:#ff3b30}`
 }
 
-function layoutCss({ mode, width, height, columns, margin, columnWidth }: Geometry) {
+function layoutCss({ mode, width, height, columns, margin, columnWidth }: Geometry, verticalPercent: number | null) {
   const shared = `box-sizing:border-box!important;display:block!important;position:static!important;border:0!important;min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;overflow:visible!important;float:none!important`
   if (mode === 'paged') {
     return `
@@ -39,9 +43,10 @@ body{${shared};width:${width - 2 * margin}px!important;height:${height}px!import
 column-count:${columns}!important;column-width:${columnWidth}px!important;column-gap:${2 * margin}px!important;column-fill:auto!important}
 img,svg,video{max-height:${height}px!important}`
   }
+  const vertical = verticalMargin(height, verticalPercent)
   return `
 html{height:auto!important}
-body{${shared};display:flow-root!important;width:${width - 2 * margin}px!important;height:auto!important;margin:0 ${margin}px!important;padding:32px 0 56px!important;columns:auto!important}
+body{${shared};display:flow-root!important;width:${width - 2 * margin}px!important;height:auto!important;margin:0 ${margin}px!important;padding:${vertical ?? 32}px 0 ${vertical ?? 56}px!important;columns:auto!important}
 img,svg,video{max-height:${Math.round(height * 0.9)}px!important}`
 }
 
@@ -60,7 +65,7 @@ html{overflow:hidden!important;margin:0!important;padding:0!important;border:0!i
     `:root{--reader-vw:${geometry.columnWidth / 100}px;--reader-vh:${geometry.height / 100}px}`,
     `html{position:relative!important;width:auto!important;font-size:${16 * style.fontScale}px!important;-webkit-text-size-adjust:100%;text-size-adjust:100%}`,
     `html,body{writing-mode:horizontal-tb!important;-webkit-writing-mode:horizontal-tb!important}`,
-    layoutCss(geometry),
+    layoutCss(geometry, style.verticalMargin),
     `body{background:none!important;color:${colors.text}!important;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;orphans:2;widows:2}`,
     `div,section,article,main{overflow:visible!important}`,
     `img,svg,video{max-width:100%!important;object-fit:contain;break-inside:avoid}`,

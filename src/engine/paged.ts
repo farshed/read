@@ -1,4 +1,4 @@
-import { readerCss, type Geometry } from './css'
+import { readerCss, verticalMargin, type Geometry } from './css'
 import type { SectionFrame } from './frame'
 import { PageTurnInput } from './input'
 import { Renderer, prefersReducedMotion, type RendererContext } from './renderer'
@@ -54,8 +54,11 @@ export class PagedRenderer extends Renderer {
   private async layout(frame: SectionFrame): Promise<number> {
     const { counts } = this
     const { width, height, margin, columns } = this.geometry
-    frame.setSize(width, height)
-    await frame.applyCss(readerCss(this.style, this.geometry))
+    const top = verticalMargin(height, this.style.verticalMargin) ?? 0
+    const contentHeight = height - 2 * top
+    frame.element.style.top = `${top}px`
+    frame.setSize(width, contentHeight)
+    await frame.applyCss(readerCss(this.style, { ...this.geometry, height: contentHeight }))
     const pages = Math.max(1, Math.round((frame.body.scrollWidth + 2 * margin) / (width / columns)))
     const spreads = Math.ceil(pages / columns)
     counts[frame.section] = spreads * columns

@@ -70,9 +70,7 @@ export abstract class Renderer {
 
   protected async createFrame(section: number, host = this.context.host): Promise<SectionFrame> {
     const { book, handlers } = this.context
-    const html = await book.sectionHtml(section)
-    const frame = await SectionFrame.load(host, section, html, handlers, book.info.language)
-    await book.prepareFonts?.(frame.document)
+    const frame = await SectionFrame.load(host, section, book, { handlers })
     if (!this.alive) frame.destroy()
     return frame
   }

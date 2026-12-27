@@ -26,6 +26,7 @@ export interface ReaderStyle {
   letterSpacing: number
   wordSpacing: number
   margin: number
+  verticalMargin: number | null
   justify: boolean | null
   colors: PageColors
 }

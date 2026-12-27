@@ -10,6 +10,7 @@ export interface ThemeTypography {
   letterSpacing: number
   wordSpacing: number
   margin: number
+  verticalMargin: number | null
   justify: boolean | null
 }
 
@@ -72,6 +73,7 @@ const base: ThemeTypography = {
   letterSpacing: 0,
   wordSpacing: 0,
   margin: 10,
+  verticalMargin: null,
   justify: null,
 }
 

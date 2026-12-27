@@ -20,6 +20,14 @@ test('regular weight leaves the book alone', () => {
   expect(cssFor('original', 400)).not.toMatch(/font-weight|text-stroke/)
 })
 
+test('older horizontal margin settings keep the original vertical spacing', () => {
+  const style = readerStyle({ ...useSettings.getState(), customizations: { original: { margin: 12 } } }, false)
+  expect(style.margin).toBe(12)
+  expect(style.verticalMargin).toBeNull()
+  expect(readerCss(style, geometry)).toContain('padding:32px 0 56px')
+  expect(readerCss({ ...style, verticalMargin: 8 }, geometry)).toContain('padding:48px 0 48px')
+})
+
 test('fonts with many weights use the real weight', () => {
   expect(cssFor('avenir', 500)).toContain('font-weight:500!important')
   expect(cssFor('avenir', 300)).toContain('b,strong{font-weight:700}')

@@ -1,3 +1,4 @@
+import type { BookSource } from '../books/source'
 import type { Highlight } from '../types'
 import { TextIndex, findElement } from '../epub/text'
 import { HIGHLIGHT_COLORS, type FrameHandlers, type MarkName } from './types'
@@ -20,11 +21,9 @@ export class SectionFrame {
   private highlights: Highlight[] = []
   private pressing = false
   private selectionTimer = 0
+  private handlers!: FrameHandlers
 
-  private constructor(
-    readonly section: number,
-    private readonly handlers: FrameHandlers,
-  ) {
+  private constructor(readonly section: number) {
     this.element = document.createElement('iframe')
     this.element.className = 'section-frame'
     this.element.title = 'Book page'
@@ -32,13 +31,31 @@ export class SectionFrame {
     this.element.style.visibility = 'hidden'
   }
 
-  static async load(host: HTMLElement, section: number, html: string, handlers: FrameHandlers, language?: string) {
-    const frame = new SectionFrame(section, handlers)
-    const loaded = new Promise<void>((resolve) => frame.element.addEventListener('load', () => resolve(), { once: true }))
+  static async load(host: HTMLElement, section: number, book: BookSource, options: { handlers?: FrameHandlers; signal?: AbortSignal }) {
+    const { handlers, signal } = options
+    const html = await book.sectionHtml(section)
+    signal?.throwIfAborted()
+    const frame = new SectionFrame(section)
+    const loaded = new Promise<void>((resolve, reject) => {
+      const abort = () => {
+        frame.element.remove()
+        reject(signal?.reason)
+      }
+      signal?.addEventListener('abort', abort, { once: true })
+      frame.element.addEventListener('load', () => {
+        signal?.removeEventListener('abort', abort)
+        resolve()
+      }, { once: true })
+    })
     frame.element.srcdoc = html
     host.append(frame.element)
     await loaded
-    frame.attach(language)
+    frame.attach(book.info.language)
+    if (handlers) {
+      frame.handlers = handlers
+      frame.listen()
+    }
+    await book.prepareFonts?.(frame.document)
     return frame
   }
 
@@ -57,7 +74,6 @@ export class SectionFrame {
     this.noteLayer.style.cssText = 'position:absolute;top:0;left:0;width:0;height:0;user-select:none'
     root.append(this.noteLayer)
     this.index = new TextIndex(this.body)
-    this.listen()
   }
 
   destroy() {
