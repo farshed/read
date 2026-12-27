@@ -38,6 +38,7 @@ export abstract class BookSource {
   private readonly texts = new Map<number, Promise<SectionText>>()
 
   abstract sectionHtml(section: number): Promise<string>
+  prepareFonts?(doc: Document): Promise<void>
   abstract sectionLength(section: number): Promise<number>
   abstract coverBlob(): Promise<Blob | null>
   abstract resolveLink(section: number, href: string): LinkTarget | null

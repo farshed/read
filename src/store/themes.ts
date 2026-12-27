@@ -1,3 +1,4 @@
+import { CANELA_STACK, CANELA_WEIGHTS } from '../fonts/canela'
 import type { PageColors } from '../engine/types'
 
 export type ThemeId = 'original' | 'quiet' | 'paper' | 'bold' | 'calm' | 'focus'
@@ -23,24 +24,28 @@ export interface Theme {
 export const REGULAR = 400
 export const BOLD = 700
 
+const SYSTEM_WEIGHTS = [300, 400, 500, 600, 700, 800]
+const SYNTHETIC_WEIGHTS = [400, 450, 500, 550, 600, 650, 700]
+
 export interface Font {
   id: string
   name: string
   stack: string | null
-  manyWeights?: boolean
+  weights?: number[]
 }
 
 export const FONTS: Font[] = [
   { id: 'original', name: 'Original', stack: null },
   { id: 'athelas', name: 'Athelas', stack: 'Athelas, "Iowan Old Style", Georgia, serif' },
-  { id: 'avenir', name: 'Avenir Next', stack: '"Avenir Next", Avenir, "Segoe UI", sans-serif', manyWeights: true },
+  { id: 'avenir', name: 'Avenir Next', stack: '"Avenir Next", Avenir, "Segoe UI", sans-serif', weights: SYSTEM_WEIGHTS },
+  { id: 'canela', name: 'Canela', stack: CANELA_STACK, weights: Object.keys(CANELA_WEIGHTS).map(Number) },
   { id: 'charter', name: 'Charter', stack: 'Charter, "Bitstream Charter", Cambria, serif' },
   { id: 'georgia', name: 'Georgia', stack: 'Georgia, serif' },
   { id: 'iowan', name: 'Iowan', stack: '"Iowan Old Style", "Palatino Linotype", Georgia, serif' },
-  { id: 'newyork', name: 'New York', stack: '"New York", ui-serif, Georgia, serif', manyWeights: true },
+  { id: 'newyork', name: 'New York', stack: '"New York", ui-serif, Georgia, serif', weights: SYSTEM_WEIGHTS },
   { id: 'palatino', name: 'Palatino', stack: 'Palatino, "Palatino Linotype", "Book Antiqua", serif' },
-  { id: 'sanfrancisco', name: 'San Francisco', stack: '-apple-system, system-ui, "Segoe UI", sans-serif', manyWeights: true },
-  { id: 'seravek', name: 'Seravek', stack: 'Seravek, "Gill Sans", Calibri, sans-serif', manyWeights: true },
+  { id: 'sanfrancisco', name: 'San Francisco', stack: '-apple-system, system-ui, "Segoe UI", sans-serif', weights: SYSTEM_WEIGHTS },
+  { id: 'seravek', name: 'Seravek', stack: 'Seravek, "Gill Sans", Calibri, sans-serif', weights: SYSTEM_WEIGHTS },
   { id: 'times', name: 'Times New Roman', stack: '"Times New Roman", Times, serif' },
 ]
 
@@ -52,13 +57,12 @@ export function fontStack(id: string) {
   return fontById(id).stack
 }
 
-export function weightRange({ manyWeights }: Font) {
-  return manyWeights ? { min: 300, max: 800, step: 100 } : { min: REGULAR, max: BOLD, step: 50 }
+export function fontWeights(font: Font) {
+  return font.weights ?? SYNTHETIC_WEIGHTS
 }
 
 export function weightFor(font: Font, weight: number) {
-  const { min, max, step } = weightRange(font)
-  return Math.max(min, Math.min(max, Math.round(weight / step) * step))
+  return fontWeights(font).reduce((best, next) => Math.abs(next - weight) <= Math.abs(best - weight) ? next : best)
 }
 
 const base: ThemeTypography = {
@@ -112,7 +116,7 @@ export const THEMES: Theme[] = [
     id: 'calm',
     name: 'Calm',
     typography: { ...base, font: 'iowan', lineHeight: 1.55 },
-    light: colors('#f0e4cf', '#3a2f23', '#8a4b12'),
+    light: colors('#f0e4cf', '#100d0a', '#8a4b12'),
     dark: colors('#40392d', '#efe3cd', '#e8b877', true),
   },
   {

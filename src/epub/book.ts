@@ -2,6 +2,7 @@ import { BookSource, type LinkTarget, type TocItem } from '../books/source'
 import { Archive } from './archive'
 import { rewriteCss, normalizeUnits, type CssLoader } from './css'
 import { readObfuscatedFonts, revealFont } from './encryption'
+import { applyEpubFonts } from './fonts'
 import { elements, parseMarkup, textOf } from './markup'
 import { readPackage, type PackageInfo } from './package'
 import { resolvePath } from './paths'
@@ -78,6 +79,11 @@ export class EpubBook extends BookSource implements CssLoader {
       this.html.set(section, html)
     }
     return html
+  }
+
+  async prepareFonts(doc: Document) {
+    const { canelaFaces } = await import('../fonts/canelaFaces').catch(() => ({ canelaFaces: '' }))
+    applyEpubFonts(doc, canelaFaces)
   }
 
   protected async readText(section: number): Promise<SectionText> {

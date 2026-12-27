@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ChevronDown, ZoomIn, ZoomOut } from 'lucide-react'
 import { DESKS, LIGHTS, type DeskId, type LightId } from '../book3d/looks'
 import { FONT_SCALES, typographyOf, useSettings, type Appearance, type Settings } from '../store/settings'
-import { FONTS, THEMES, fontById, fontStack, weightFor, weightRange } from '../store/themes'
+import { FONTS, THEMES, fontById, fontStack, fontWeights, weightFor } from '../store/themes'
 
 interface ChoiceProps<T extends string> {
   label: string
@@ -40,7 +40,7 @@ function Slider({ label, value, min, max, step, display, onChange }: SliderProps
   return (
     <label className="setting slider">
       <span>{label}</span>
-      <input type="range" {...{ min, max, step, value }} onChange={(event) => onChange(event.target.valueAsNumber)} />
+      <input type="range" aria-valuetext={display} {...{ min, max, step, value }} onChange={(event) => onChange(event.target.valueAsNumber)} />
       <output>{display}</output>
     </label>
   )
@@ -61,6 +61,7 @@ export function AppearancePanel({ dark, fixedLayout, onZoom }: AppearancePanelPr
   const [showMore, setShowMore] = useState(false)
   const typography = typographyOf(settings)
   const font = fontById(typography.font)
+  const weights = fontWeights(font)
   const weight = weightFor(font, typography.weight)
   const justify = typography.justify === null ? 'book' : typography.justify ? 'on' : 'off'
 
@@ -230,10 +231,12 @@ export function AppearancePanel({ dark, fixedLayout, onZoom }: AppearancePanelPr
               </label>
               <Slider
                 label="Font weight"
-                value={weight}
-                {...weightRange(font)}
+                value={weights.indexOf(weight)}
+                min={0}
+                max={weights.length - 1}
+                step={1}
                 display={WEIGHT_NAMES[weight] ?? String(weight)}
-                onChange={(value) => customize({ weight: value })}
+                onChange={(value) => customize({ weight: weights[value] })}
               />
               <Choice
                 label="Justify text"

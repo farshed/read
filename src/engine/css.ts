@@ -1,3 +1,4 @@
+import { withCanelaFallback } from '../fonts/canela'
 import type { ReaderStyle } from './types'
 
 export interface Geometry {
@@ -77,7 +78,7 @@ html{overflow:hidden!important;margin:0!important;padding:0!important;border:0!i
   }
   if (style.fontFamily) {
     rules.push(
-      `body,body :not(pre,code,kbd,samp,pre *,code *,svg *,math,math *){font-family:${style.fontFamily}!important}`,
+      `body,body :not(pre,code,kbd,samp,pre *,code *,svg *,math,math *){font-family:${withCanelaFallback(style.fontFamily)}!important}`,
     )
   }
   if (style.weight !== 400) {

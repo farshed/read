@@ -8,8 +8,8 @@ import { BOLD, REGULAR, fontById, themeById, weightFor, type ThemeId, type Theme
 export type Appearance = 'light' | 'dark' | 'system'
 export type SortKey = 'recent' | 'title' | 'author' | 'manual'
 
-export const FONT_SCALES = [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.7, 1.95, 2.25, 2.6]
-export const DEFAULT_FONT_STEP = 4
+export const FONT_SCALES = [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.4, 1.5, 1.7, 1.95, 2.25, 2.6]
+export const DEFAULT_FONT_STEP = FONT_SCALES.indexOf(1.4)
 
 export interface Settings {
   theme: ThemeId
@@ -37,12 +37,14 @@ interface SettingsStore extends Settings {
   stepFont(direction: 1 | -1): void
 }
 
-export function upgradeSettings<T extends { customizations?: Record<string, object | undefined> }>(stored: T): T {
+export function upgradeSettings<T extends { fontStep?: number; customizations?: Record<string, object | undefined> }>(stored: T): T {
   const customizations = Object.entries(stored.customizations ?? {}).map(([theme, changes]) => {
     const { bold, ...rest } = (changes ?? {}) as Partial<ThemeTypography> & { bold?: boolean }
     return [theme, bold === undefined ? rest : { ...rest, weight: bold ? BOLD : REGULAR }]
   })
-  return { ...stored, customizations: Object.fromEntries(customizations) }
+  const previousStep = stored.fontStep ?? 4
+  const fontStep = previousStep === 4 ? DEFAULT_FONT_STEP : previousStep >= 7 ? previousStep + 1 : previousStep
+  return { ...stored, fontStep, customizations: Object.fromEntries(customizations) }
 }
 
 export const useSettings = create<SettingsStore>()(
@@ -77,7 +79,7 @@ export const useSettings = create<SettingsStore>()(
       stepFont: (direction) =>
         set((state) => ({ fontStep: Math.max(0, Math.min(FONT_SCALES.length - 1, state.fontStep + direction)) })),
     }),
-    { name: 'books-settings', version: 1, migrate: (stored) => upgradeSettings(stored as SettingsStore) },
+    { name: 'books-settings', version: 2, migrate: (stored) => upgradeSettings(stored as SettingsStore) },
   ),
 )
 
@@ -93,12 +95,12 @@ export function readerStyle(settings: Settings, dark: boolean): ReaderStyle {
   return {
     ...typography,
     weight,
-    thicken: !font.manyWeights && weight < BOLD,
+    thicken: !font.weights && weight < BOLD,
     layout: settings.layout,
     book3d: settings.book3d,
     columns: settings.columns,
     transition: settings.transition,
-    fontScale: FONT_SCALES[settings.fontStep] ?? 1,
+    fontScale: FONT_SCALES[settings.fontStep] ?? FONT_SCALES[DEFAULT_FONT_STEP],
     fontFamily: font.stack,
     colors: dark ? theme.dark : theme.light,
   }

@@ -72,6 +72,7 @@ export abstract class Renderer {
     const { book, handlers } = this.context
     const html = await book.sectionHtml(section)
     const frame = await SectionFrame.load(host, section, html, handlers, book.info.language)
+    await book.prepareFonts?.(frame.document)
     if (!this.alive) frame.destroy()
     return frame
   }
